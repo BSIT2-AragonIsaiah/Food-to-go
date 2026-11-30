@@ -1,15 +1,23 @@
 
 import 'package:flutter/material.dart';
 
+import '../services/app_data.dart';
 import '../services/theme_controller.dart';
+import 'profile_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
+    required this.email,
     required this.onSignOut,
+    required this.appData,
+    required this.profileMetadata,
   });
 
+  final String email;
   final VoidCallback onSignOut;
+  final AppData appData;
+  final dynamic profileMetadata;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +28,33 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // My Profile
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('My Profile'),
+              subtitle: const Text(
+                'View your account information.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ProfileScreen(
+                      appData: appData,
+                      profileMetadata: profileMetadata,
+                      email: email,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // Change Appearance
           Card(
             child: ValueListenableBuilder<ThemeMode>(
               valueListenable: ThemeController.mode,
@@ -43,6 +78,7 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 12),
 
+          // FAQ
           Card(
             child: ListTile(
               leading: const Icon(Icons.help_outline),
@@ -66,6 +102,7 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 12),
 
+          // Logout
           Card(
             child: ListTile(
               leading: const Icon(
