@@ -1,8 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_screen.dart';
 import 'services/app_data.dart';
+import 'services/theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +33,10 @@ Future<void> main() async {
 }
 
 class FoodToGoApp extends StatefulWidget {
-  const FoodToGoApp({super.key, required this.supabaseConfigured});
+  const FoodToGoApp({
+    super.key,
+    required this.supabaseConfigured,
+  });
 
   final bool supabaseConfigured;
 
@@ -41,24 +46,22 @@ class FoodToGoApp extends StatefulWidget {
 
 class _FoodToGoAppState extends State<FoodToGoApp> {
   late final AppData appData = AppData(
-    client: widget.supabaseConfigured ? Supabase.instance.client : null,
+    client: widget.supabaseConfigured
+        ? Supabase.instance.client
+        : null,
   );
 
-  @override
-  void dispose() {
-    appData.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  ThemeData _buildLightTheme() {
     const sage = Color(0xFF929F78);
     const cream = Color(0xFFF7F3ED);
     const warmWhite = Color(0xFFFFFCF7);
     const ink = Color(0xFF302F27);
 
-    final colorScheme = ColorScheme.fromSeed(seedColor: sage, surface: cream)
-        .copyWith(
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: sage,
+          surface: cream,
+        ).copyWith(
           primary: sage,
           onPrimary: Colors.white,
           primaryContainer: const Color(0xFFE3E8D9),
@@ -70,37 +73,75 @@ class _FoodToGoAppState extends State<FoodToGoApp> {
           outline: const Color(0xFF888477),
         );
 
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Food to Go',
-      theme: ThemeData(
-        colorScheme: colorScheme,
-        scaffoldBackgroundColor: cream,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: cream,
-          foregroundColor: ink,
-          elevation: 0,
+    return ThemeData(
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: cream,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: cream,
+        foregroundColor: ink,
+        elevation: 0,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: warmWhite,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: warmWhite,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            backgroundColor: sage,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: sage,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
-        useMaterial3: true,
       ),
-      home: AuthScreen(
-        supabaseConfigured: widget.supabaseConfigured,
-        appData: appData,
+      useMaterial3: true,
+    );
+  }
+
+  ThemeData _buildDarkTheme() {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF929F78),
+      brightness: Brightness.dark,
+    );
+
+    return ThemeData(
+      colorScheme: colorScheme,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: const Color(0xFF171A16),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF171A16),
+        elevation: 0,
       ),
+      useMaterial3: true,
+    );
+  }
+
+  @override
+  void dispose() {
+    appData.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.mode,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Food to Go',
+          theme: _buildLightTheme(),
+          darkTheme: _buildDarkTheme(),
+          themeMode: mode,
+          home: AuthScreen(
+            supabaseConfigured: widget.supabaseConfigured,
+            appData: appData,
+          ),
+        );
+      },
     );
   }
 }
