@@ -111,6 +111,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   value: 'Pay at Stall',
                   title: Text('Pay at Stall'),
                 ),
+
+                // FUTURE PAYMENT FEATURE:
+              // RadioListTile<String>(
+              //   value: 'GCash',
+              //   title: Text('GCash (Coming Soon)'),
+              // ),
               ],
             ),
           ),
