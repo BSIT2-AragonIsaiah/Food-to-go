@@ -1,7 +1,15 @@
+
 import 'package:flutter/material.dart';
 
 import '../models/food_stall.dart';
 import '../services/app_data.dart';
+
+enum AdminSection {
+  dashboard,
+  reports,
+  concerns,
+  approvalRequests,
+}
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({
@@ -14,13 +22,18 @@ class AdminDashboardScreen extends StatefulWidget {
   final VoidCallback onSignOut;
 
   @override
-  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+  State<AdminDashboardScreen> createState() =>
+      _AdminDashboardScreenState();
 }
 
-class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+class _AdminDashboardScreenState
+    extends State<AdminDashboardScreen> {
+  AdminSection _section = AdminSection.dashboard;
+
   List<PendingStallAccount> _accounts = [];
   final Map<String, String?> _selectedStalls = {};
   List<FoodStall> _availableStalls = [];
+
   bool _approving = false;
   bool _loading = true;
   String? _error;
@@ -38,34 +51,47 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
 
     try {
-      final accounts = await widget.appData.loadPendingStallAccounts();
-      final availableIds = await widget.appData.loadAvailableStorefrontIds();
+      final accounts =
+          await widget.appData.loadPendingStallAccounts();
+
+      final availableIds =
+          await widget.appData.loadAvailableStorefrontIds();
+
       if (!mounted) return;
+
       setState(() {
         _accounts = accounts;
+
         _availableStalls = widget.appData.stalls
             .where((stall) => availableIds.contains(stall.id))
             .toList();
+
         _selectedStalls.removeWhere(
           (userId, stallId) =>
               !availableIds.contains(stallId) ||
-              !accounts.any((account) => account.userId == userId),
+              !accounts.any(
+                (account) => account.userId == userId,
+              ),
         );
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) {
+        setState(() => _error = error.toString());
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _approve(PendingStallAccount account) async {
     final stallId = _selectedStalls[account.userId];
+
     if (stallId == null) {
-      setState(
-        () => _error =
-            'Select an available storefront before approving the account.',
-      );
+      setState(() {
+        _error = 'Select a storefront first.';
+      });
       return;
     }
 
@@ -73,136 +99,414 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _approving = true;
       _error = null;
     });
+
     try {
       await widget.appData.approveFoodStallAccount(
         userId: account.userId,
         stallId: stallId,
       );
+
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('${account.email} was approved.')),
-        );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${account.email} was approved.'),
+        ),
+      );
+
       await _loadAccounts();
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Unable to approve account: $error');
+        setState(() {
+          _error = 'Unable to approve account: $error';
+        });
       }
     } finally {
-      if (mounted) setState(() => _approving = false);
+      if (mounted) {
+        setState(() => _approving = false);
+      }
     }
+  }
+
+  String get _title {
+    switch (_section) {
+      case AdminSection.dashboard:
+        return 'Administrator Dashboard';
+      case AdminSection.reports:
+        return 'Reports';
+      case AdminSection.concerns:
+        return 'Concerns';
+      case AdminSection.approvalRequests:
+        return 'Approval Requests';
+    }
+  }
+
+  void _selectSection(AdminSection section) {
+    setState(() => _section = section);
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Administrator Dashboard'),
+        title: Text(_title),
         actions: [
           IconButton(
-            tooltip: 'Refresh pending accounts',
-            onPressed: _loading || _approving ? null : _loadAccounts,
+            tooltip: 'Refresh',
+            onPressed: _loading || _approving
+                ? null
+                : _loadAccounts,
             icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: widget.onSignOut,
-            icon: const Icon(Icons.logout),
           ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: () async {
-                if (!_approving) await _loadAccounts();
-              },
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                children: [
-                  Text(
-                    'Food Stall approval requests',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  if (_error != null) ...[
+
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                color: Theme.of(context).colorScheme.primaryContainer,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CircleAvatar(
+                      radius: 28,
+                      child: Icon(Icons.admin_panel_settings),
+                    ),
                     const SizedBox(height: 12),
                     Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                      'Food to Go',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
+                    const Text('Administrator'),
                   ],
-                  if (_accounts.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Text('There are no pending Food Stall accounts.'),
-                    ),
-                  if (_availableStalls.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: Text(
-                        'No unassigned storefronts are available. Add a stall in '
-                        'Supabase Table Editor before approving accounts.',
-                      ),
-                    ),
-                  ..._accounts.map(
-                    (account) => Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              account.email,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: _selectedStalls[account.userId],
-                              decoration: const InputDecoration(
-                                labelText: 'Assign storefront',
-                              ),
-                              isExpanded: true,
-                              items: _availableStalls
-                                  .map(
-                                    (stall) => DropdownMenuItem(
-                                      value: stall.id,
-                                      child: Text(
-                                        stall.name,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: _approving || _availableStalls.isEmpty
-                                  ? null
-                                  : (stallId) {
-                                      setState(
-                                        () => _selectedStalls[account.userId] =
-                                            stallId,
-                                      );
-                                    },
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed:
-                                  _approving ||
-                                      _selectedStalls[account.userId] == null
-                                  ? null
-                                  : () => _approve(account),
-                              child: const Text('Approve account'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
+              ),
+
+              _drawerItem(
+                icon: Icons.dashboard_outlined,
+                title: 'Dashboard',
+                section: AdminSection.dashboard,
+              ),
+
+              _drawerItem(
+                icon: Icons.flag_outlined,
+                title: 'Reports',
+                section: AdminSection.reports,
+              ),
+
+              _drawerItem(
+                icon: Icons.message_outlined,
+                title: 'Concerns',
+                section: AdminSection.concerns,
+              ),
+
+              _drawerItem(
+                icon: Icons.fact_check_outlined,
+                title: 'Approval Requests',
+                section: AdminSection.approvalRequests,
+              ),
+
+              const Spacer(),
+              const Divider(),
+
+              ListTile(
+                leading: const Icon(
+                  Icons.logout,
+                  color: Colors.red,
+                ),
+                title: const Text('Log out'),
+                onTap: widget.onSignOut,
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      body: _buildSelectedPage(),
+    );
+  }
+
+  Widget _drawerItem({
+    required IconData icon,
+    required String title,
+    required AdminSection section,
+  }) {
+    return ListTile(
+      selected: _section == section,
+      leading: Icon(icon),
+      title: Text(title),
+      onTap: () => _selectSection(section),
+    );
+  }
+
+  Widget _buildSelectedPage() {
+    switch (_section) {
+      case AdminSection.dashboard:
+        return _buildDashboard();
+
+      case AdminSection.reports:
+        return _buildBackendNotice(
+          'Reports',
+          'Reports submitted by Regular Users will appear here '
+              'when the shared report service is connected.',
+          Icons.flag_outlined,
+        );
+
+      case AdminSection.concerns:
+        return _buildBackendNotice(
+          'Concerns',
+          'Questions and complaints submitted by Regular Users '
+              'will appear here when the shared concern service '
+              'is connected.',
+          Icons.message_outlined,
+        );
+
+      case AdminSection.approvalRequests:
+        return _buildApprovalRequests();
+    }
+  }
+
+  Widget _buildDashboard() {
+    final regularCount = 0;
+    final stallCount = 0;
+
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Text(
+          'Welcome, Administrator!',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+
+        const SizedBox(height: 6),
+
+        const Text(
+          'Manage Food to Go and monitor its activities.',
+        ),
+
+        const SizedBox(height: 22),
+
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.people_outline),
+            title: const Text('Regular Users'),
+            subtitle: const Text(
+              'Account activity is not currently aggregated.',
+            ),
+            trailing: Text('$regularCount'),
+          ),
+        ),
+
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.store_outlined),
+            title: const Text('Food Stall / Staff'),
+            subtitle: const Text(
+              'Account activity is not currently aggregated.',
+            ),
+            trailing: Text('$stallCount'),
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        Text(
+          'Top 3 Favorite Foods',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+
+        const SizedBox(height: 8),
+
+        _analyticsNotice(
+          'Cross-user favorite totals require an administrator '
+          'aggregation service. The current favorites list is '
+          'restricted to the signed-in user.',
+        ),
+
+        const SizedBox(height: 20),
+
+        Text(
+          'Favorite Category per Stall',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+
+        const SizedBox(height: 8),
+
+        _analyticsNotice(
+          'The current FoodItem model does not contain a category '
+          'field. This feature needs category data before it can '
+          'calculate accurate results.',
+        ),
+
+        const SizedBox(height: 20),
+
+        FilledButton.icon(
+          onPressed: () {
+            setState(
+              () => _section = AdminSection.approvalRequests,
+            );
+          },
+          icon: const Icon(Icons.fact_check_outlined),
+          label: const Text('Manage Approval Requests'),
+        ),
+      ],
+    );
+  }
+
+  Widget _analyticsNotice(String message) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.info_outline),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBackendNotice(
+    String title,
+    String message,
+    IconData icon,
+  ) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 55),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildApprovalRequests() {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadAccounts,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            'Food Stall Account Approvals',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+
+          const SizedBox(height: 8),
+
+          const Text(
+            'Assign an available storefront to each pending '
+            'Food Stall account.',
+          ),
+
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
               ),
             ),
+          ],
+
+          if (_accounts.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: Text(
+                'There are no pending Food Stall accounts.',
+              ),
+            ),
+
+          if (_availableStalls.isEmpty && _accounts.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text(
+                'No unassigned storefronts are available.',
+              ),
+            ),
+
+          ..._accounts.map(
+            (account) => Card(
+              margin: const EdgeInsets.only(bottom: 14),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      account.email,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedStalls[account.userId],
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Assign storefront',
+                      ),
+                      items: _availableStalls.map((stall) {
+                        return DropdownMenuItem<String>(
+                          value: stall.id,
+                          child: Text(stall.name),
+                        );
+                      }).toList(),
+                      onChanged:
+                          _approving || _availableStalls.isEmpty
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _selectedStalls[account.userId] =
+                                    value;
+                              });
+                            },
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    FilledButton(
+                      onPressed: _approving ||
+                              _selectedStalls[account.userId] == null
+                          ? null
+                          : () => _approve(account),
+                      child: const Text('Approve account'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -11,6 +12,9 @@ import 'screens/owner_menu_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/stall_menu_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/reports_concerns_screen.dart';
 import 'widgets/food_image.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -36,9 +40,9 @@ class HomeScreen extends StatelessWidget {
       await Supabase.instance.client.auth.signOut();
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Unable to log out: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to log out: $error')),
+        );
       }
     }
   }
@@ -46,7 +50,9 @@ class HomeScreen extends StatelessWidget {
   void _openCart(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => CartScreen(appData: appData)),
+      MaterialPageRoute(
+        builder: (_) => CartScreen(appData: appData),
+      ),
     );
   }
 
@@ -59,8 +65,10 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context) {
+    // Pending Food Stall account
     if (accountType == AccountType.pending ||
-        (accountType == AccountType.foodStall && storefrontId == null)) {
+        (accountType == AccountType.foodStall &&
+            storefrontId == null)) {
       return _PendingApprovalScreen(
         email: email,
         onRefreshApproval: onRefreshApproval,
@@ -68,10 +76,16 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
+    // Loading data
     if (appData.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
     }
 
+    // Supabase loading error
     if (appData.loadError != null) {
       return Scaffold(
         body: Center(
@@ -80,9 +94,14 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Unable to load your data from Supabase.'),
+                const Text(
+                  'Unable to load your data from Supabase.',
+                ),
                 const SizedBox(height: 8),
-                Text(appData.loadError!, textAlign: TextAlign.center),
+                Text(
+                  appData.loadError!,
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: appData.retryLoad,
@@ -100,10 +119,12 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
+    // Food Stall Owner dashboard
     if (accountType == AccountType.foodStall) {
       final stall = appData.getStall(storefrontId!);
 
-      if (stall == null || !appData.canManageStorefront(stall.id)) {
+      if (stall == null ||
+          !appData.canManageStorefront(stall.id)) {
         return _PendingApprovalScreen(
           email: email,
           onRefreshApproval: onRefreshApproval,
@@ -122,6 +143,7 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
+    // Administrator dashboard
     if (accountType == AccountType.admin) {
       return AdminDashboardScreen(
         appData: appData,
@@ -129,6 +151,7 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
+    // Regular User dashboard
     return _CustomerHome(
       email: email,
       appData: appData,
@@ -138,6 +161,10 @@ class HomeScreen extends StatelessWidget {
     );
   }
 }
+
+// ============================================================
+// REGULAR USER HOME
+// ============================================================
 
 class _CustomerHome extends StatelessWidget {
   const _CustomerHome({
@@ -154,22 +181,76 @@ class _CustomerHome extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onOpenCart;
 
+  // Open a food stall
   void _openStall(BuildContext context, FoodStall stall) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => StallMenuScreen(stallId: stall.id, appData: appData),
+        builder: (_) => StallMenuScreen(
+          stallId: stall.id,
+          appData: appData,
+        ),
       ),
     );
   }
 
-  void _openProfile(BuildContext context) {
+  // Open Favorites
+  void _openFavorites(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ProfileScreen(
+        builder: (_) => FavoritesScreen(
+          appData: appData,
+        ),
+      ),
+    );
+  }
+
+  // Open Notifications
+  void _openNotifications(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NotificationsScreen(
+          appData: appData,
+        ),
+      ),
+    );
+  }
+
+  // Open Settings
+  void _openSettings(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
           email: email,
+          onSignOut: onSignOut,
+          appData: appData,
           profileMetadata: profileMetadata,
+        ),
+      ),
+    );
+  }
+
+  // Open Reports and Concerns
+  void _openReportsConcerns(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReportsConcernsScreen(
+          appData: appData,
+        ),
+      ),
+    );
+  }
+
+  // Open My Orders
+  void _openOrders(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrdersScreen(
           appData: appData,
         ),
       ),
@@ -187,14 +268,7 @@ class _CustomerHome extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Favorites',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => FavoritesScreen(appData: appData),
-                ),
-              );
-            },
+            onPressed: () => _openFavorites(context),
             icon: const Icon(Icons.favorite_border),
           ),
           IconButton(
@@ -203,38 +277,55 @@ class _CustomerHome extends StatelessWidget {
             icon: Badge(
               isLabelVisible: appData.cart.totalItems > 0,
               label: Text('${appData.cart.totalItems}'),
-              child: const Icon(Icons.shopping_cart_outlined),
+              child: const Icon(
+                Icons.shopping_cart_outlined,
+              ),
             ),
           ),
           IconButton(
-            tooltip: 'My profile',
-            onPressed: () => _openProfile(context),
-            icon: const Icon(Icons.person_outline),
+            tooltip: 'Notifications',
+            onPressed: () => _openNotifications(context),
+            icon: const Icon(
+              Icons.notifications_none,
+            ),
           ),
           IconButton(
-            tooltip: 'Log out',
-            onPressed: onSignOut,
-            icon: const Icon(Icons.logout),
+            tooltip: 'Settings',
+            onPressed: () => _openSettings(context),
+            icon: const Icon(
+              Icons.settings_outlined,
+            ),
           ),
         ],
       ),
+
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
           Text(
             'Your campus food, made easy.',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context)
+                .textTheme
+                .headlineMedium
+                ?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
           ),
+
           const SizedBox(height: 6),
+
           Text(
             'Signed in as $email',
             style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurfaceVariant,
             ),
           ),
+
           const SizedBox(height: 22),
+
+          // HOME BANNER
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -244,7 +335,11 @@ class _CustomerHome extends StatelessWidget {
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.fastfood, color: Colors.white, size: 30),
+                Icon(
+                  Icons.fastfood,
+                  color: Colors.white,
+                  size: 30,
+                ),
                 SizedBox(height: 12),
                 Text(
                   'Find your next meal',
@@ -257,26 +352,44 @@ class _CustomerHome extends StatelessWidget {
                 SizedBox(height: 5),
                 Text(
                   'Browse food stalls and order your favorites.',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
           ),
+
           const SizedBox(height: 16),
+
+          // MY ORDERS
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => OrdersScreen(appData: appData),
-                ),
+              onPressed: () => _openOrders(context),
+              icon: const Icon(
+                Icons.receipt_long_outlined,
               ),
-              icon: const Icon(Icons.receipt_long_outlined),
               label: const Text('My Orders'),
             ),
           ),
+
+          const SizedBox(height: 10),
+
+          // REPORTS AND CONCERNS
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  _openReportsConcerns(context),
+              icon: const Icon(Icons.support_agent),
+              label: const Text('Reports & Concerns'),
+            ),
+          ),
+
           const SizedBox(height: 18),
+
+          // AVAILABLE FOOD STALLS
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             spacing: 12,
@@ -284,14 +397,19 @@ class _CustomerHome extends StatelessWidget {
             children: [
               Text(
                 'Available stalls',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
               Text('${appData.stalls.length} stalls'),
             ],
           ),
+
           const SizedBox(height: 12),
+
           ...appData.stalls.map(
             (stall) => _StallCard(
               stall: stall,
@@ -305,6 +423,10 @@ class _CustomerHome extends StatelessWidget {
   }
 }
 
+// ============================================================
+// FOOD STALL CARD
+// ============================================================
+
 class _StallCard extends StatelessWidget {
   const _StallCard({
     required this.stall,
@@ -316,14 +438,18 @@ class _StallCard extends StatelessWidget {
   final AppData appData;
   final VoidCallback onTap;
 
-  Future<void> _toggleStallLike(BuildContext context) async {
+  Future<void> _toggleStallLike(
+    BuildContext context,
+  ) async {
     try {
       await appData.toggleStallLike(stall.id);
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Unable to update your storefront like: $error'),
+            content: Text(
+              'Unable to update your storefront like: $error',
+            ),
           ),
         );
       }
@@ -340,14 +466,19 @@ class _StallCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FoodImage(imageUrl: stall.imageUrl, height: 155),
+            FoodImage(
+              imageUrl: stall.imageUrl,
+              height: 155,
+            ),
+
             Padding(
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
                       children: [
                         Text(
                           stall.name,
@@ -359,28 +490,36 @@ class _StallCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(stall.description),
                         const SizedBox(height: 5),
-                        Text('${stall.menu.length} menu items'),
+                        Text(
+                          '${stall.menu.length} menu items',
+                        ),
                       ],
                     ),
                   ),
+
                   Column(
                     children: [
                       IconButton(
                         tooltip: appData.hasLiked(stall.id)
                             ? 'Unlike storefront'
                             : 'Like storefront',
-                        onPressed: appData.isUpdatingLike(stall.id)
-                            ? null
-                            : () => _toggleStallLike(context),
+                        onPressed:
+                            appData.isUpdatingLike(stall.id)
+                                ? null
+                                : () =>
+                                    _toggleStallLike(context),
                         icon: Icon(
                           appData.hasLiked(stall.id)
                               ? Icons.thumb_up
                               : Icons.thumb_up_alt_outlined,
                         ),
                       ),
-                      Text('${appData.likesFor(stall.id)}'),
+                      Text(
+                        '${appData.likesFor(stall.id)}',
+                      ),
                     ],
                   ),
+
                   const Icon(Icons.chevron_right),
                 ],
               ),
@@ -391,6 +530,10 @@ class _StallCard extends StatelessWidget {
     );
   }
 }
+
+// ============================================================
+// FOOD STALL OWNER DASHBOARD
+// ============================================================
 
 class _OwnerDashboard extends StatelessWidget {
   const _OwnerDashboard({
@@ -407,6 +550,7 @@ class _OwnerDashboard extends StatelessWidget {
   final Map<String, dynamic> profileMetadata;
   final VoidCallback onSignOut;
 
+  // Owner Profile remains accessible
   void _openProfile(BuildContext context) {
     Navigator.push(
       context,
@@ -439,71 +583,111 @@ class _OwnerDashboard extends StatelessWidget {
           ),
         ],
       ),
+
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Text(
             'Welcome back',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context)
+                .textTheme
+                .headlineMedium
+                ?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
           ),
+
           const SizedBox(height: 6),
+
           Text(email),
+
           const SizedBox(height: 22),
-          FoodImage(imageUrl: stall.imageUrl, height: 170),
+
+          FoodImage(
+            imageUrl: stall.imageUrl,
+            height: 170,
+          ),
+
           const SizedBox(height: 16),
+
           Text(
             stall.name,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context)
+                .textTheme
+                .titleLarge
+                ?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
           ),
+
           Text(stall.description),
+
           const SizedBox(height: 18),
+
           Card(
             child: ListTile(
               leading: MediaQuery.sizeOf(context).width < 400
                   ? null
                   : const Icon(Icons.restaurant_menu),
               title: const Text('Menu items'),
-              subtitle: Text('${stall.menu.length} items'),
+              subtitle: Text(
+                '${stall.menu.length} items',
+              ),
             ),
           ),
+
           Card(
             child: ListTile(
-              leading: const Icon(Icons.thumb_up_alt_outlined),
+              leading: const Icon(
+                Icons.thumb_up_alt_outlined,
+              ),
               title: const Text('Storefront likes'),
-              subtitle: Text('${appData.likesFor(stall.id)} likes'),
+              subtitle: Text(
+                '${appData.likesFor(stall.id)} likes',
+              ),
             ),
           ),
+
           const SizedBox(height: 18),
+
+          // MANAGE MENU
           FilledButton.icon(
             onPressed: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      OwnerMenuScreen(stallId: stall.id, appData: appData),
+                  builder: (_) => OwnerMenuScreen(
+                    stallId: stall.id,
+                    appData: appData,
+                  ),
                 ),
               );
             },
             icon: const Icon(Icons.edit_note),
             label: const Text('Manage Menu'),
           ),
+
           const SizedBox(height: 10),
+
+          // STALL ORDERS
           OutlinedButton.icon(
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) =>
-                    OrdersScreen(appData: appData, stallId: stall.id),
+                builder: (_) => OrdersScreen(
+                  appData: appData,
+                  stallId: stall.id,
+                ),
               ),
             ),
-            icon: const Icon(Icons.receipt_long_outlined),
+            icon: const Icon(
+              Icons.receipt_long_outlined,
+            ),
             label: const Text('Stall Orders'),
           ),
+
           const SizedBox(height: 10),
+
           const Text(
             'You can only manage the storefront assigned to your account.',
             textAlign: TextAlign.center,
@@ -513,6 +697,10 @@ class _OwnerDashboard extends StatelessWidget {
     );
   }
 }
+
+// ============================================================
+// PENDING APPROVAL SCREEN
+// ============================================================
 
 class _PendingApprovalScreen extends StatefulWidget {
   const _PendingApprovalScreen({
@@ -529,10 +717,12 @@ class _PendingApprovalScreen extends StatefulWidget {
   final VoidCallback onSignOut;
 
   @override
-  State<_PendingApprovalScreen> createState() => _PendingApprovalScreenState();
+  State<_PendingApprovalScreen> createState() =>
+      _PendingApprovalScreenState();
 }
 
-class _PendingApprovalScreenState extends State<_PendingApprovalScreen> {
+class _PendingApprovalScreenState
+    extends State<_PendingApprovalScreen> {
   bool _refreshing = false;
   String? _refreshMessage;
 
@@ -541,15 +731,28 @@ class _PendingApprovalScreenState extends State<_PendingApprovalScreen> {
       _refreshing = true;
       _refreshMessage = null;
     });
+
     try {
       await widget.onRefreshApproval!();
-      if (mounted) setState(() => _refreshMessage = 'Still awaiting approval.');
+
+      if (mounted) {
+        setState(() {
+          _refreshMessage = 'Still awaiting approval.';
+        });
+      }
     } catch (error) {
       if (mounted) {
-        setState(() => _refreshMessage = 'Unable to check approval: $error');
+        setState(() {
+          _refreshMessage =
+              'Unable to check approval: $error';
+        });
       }
     } finally {
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted) {
+        setState(() {
+          _refreshing = false;
+        });
+      }
     }
   }
 
@@ -565,40 +768,67 @@ class _PendingApprovalScreenState extends State<_PendingApprovalScreen> {
           ),
         ],
       ),
+
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.hourglass_top_rounded, size: 65),
+              const Icon(
+                Icons.hourglass_top_rounded,
+                size: 65,
+              ),
+
               const SizedBox(height: 18),
+
               Text(
                 'Account Pending',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
+
               const SizedBox(height: 10),
-              Text(widget.message, textAlign: TextAlign.center),
+
+              Text(
+                widget.message,
+                textAlign: TextAlign.center,
+              ),
+
               const SizedBox(height: 12),
+
               Text(
                 widget.email,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
                 ),
               ),
+
               const SizedBox(height: 20),
+
               if (widget.onRefreshApproval != null)
                 FilledButton.icon(
                   onPressed: _refreshing ? null : _refresh,
                   icon: const Icon(Icons.refresh),
                   label: Text(
-                    _refreshing ? 'Checking approval…' : 'Check approval',
+                    _refreshing
+                        ? 'Checking approval…'
+                        : 'Check approval',
                   ),
                 ),
+
               if (_refreshMessage != null)
-                Text(_refreshMessage!, textAlign: TextAlign.center),
+                Text(
+                  _refreshMessage!,
+                  textAlign: TextAlign.center,
+                ),
+
               OutlinedButton.icon(
                 onPressed: widget.onSignOut,
                 icon: const Icon(Icons.logout),
