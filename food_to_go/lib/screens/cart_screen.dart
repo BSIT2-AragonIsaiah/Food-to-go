@@ -5,10 +5,7 @@ import '../widgets/food_image.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatelessWidget {
-  const CartScreen({
-    super.key,
-    required this.appData,
-  });
+  const CartScreen({super.key, required this.appData});
 
   final AppData appData;
 
@@ -22,9 +19,7 @@ class CartScreen extends StatelessWidget {
     if (unavailable) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Remove unavailable items before checking out.',
-          ),
+          content: Text('Remove unavailable items before checking out.'),
         ),
       );
       return;
@@ -32,9 +27,7 @@ class CartScreen extends StatelessWidget {
 
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => CheckoutScreen(appData: appData),
-      ),
+      MaterialPageRoute(builder: (_) => CheckoutScreen(appData: appData)),
     );
   }
 
@@ -176,13 +169,16 @@ class CartScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Total Amount',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+                          const Flexible(
+                            child: Text(
+                              'Total Amount',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 12),
                           Text(
                             '₱${cart.totalPrice.toStringAsFixed(2)}',
                             style: const TextStyle(

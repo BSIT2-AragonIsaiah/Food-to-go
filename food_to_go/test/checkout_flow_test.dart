@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:food_to_go/account_type.dart';
+import 'package:food_to_go/home_screen.dart';
+import 'package:food_to_go/models/cart_item.dart';
+import 'package:food_to_go/models/food_item.dart';
+import 'package:food_to_go/models/food_stall.dart';
+import 'package:food_to_go/models/pickup_order.dart';
+import 'package:food_to_go/services/app_data.dart';
+
+class TestCheckoutData extends AppData {
+  TestCheckoutData(super.initialStalls) : super.withStalls();
+
+  List<CartItem> placedItems = [];
+  String? payment;
+
+  @override
+  Future<PlacedOrder> placeOrder({
+    required List<CartItem> items,
+    required String paymentMethod,
+  }) async {
+    placedItems = items;
+    payment = paymentMethod;
+    return const PlacedOrder(
+      id: '12345678-1234-1234-1234-123456789012',
+      total: 195,
+      itemCount: 3,
+    );
+  }
+
+  @override
+  Future<List<PickupOrder>> loadPickupOrders({String? stallId}) async => [];
+}
+
+void main() {
+  testWidgets('mobile checkout combines food from two stalls', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    FoodStall stall(String name, String food, double solo, double meal) =>
+        FoodStall(
+          id: name,
+          name: name,
+          description: '',
+          imageUrl: '',
+          menu: [
+            FoodItem(
+              id: food,
+              name: food,
+              description: '',
+              imageUrl: '',
+              soloPrice: solo,
+              mealPrice: meal,
+            ),
+          ],
+        );
+
+    final appData = TestCheckoutData([
+      stall('Campus Cafe', 'Coffee', 50, 85),
+      stall('Campus Grill', 'Burger', 70, 95),
+    ]);
+    addTearDown(appData.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          email: 'student@usjr.edu.ph',
+          accountType: AccountType.regular,
+          storefrontId: null,
+          appData: appData,
+        ),
+      ),
+    );
+
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openFood(String stallName, String foodName) async {
+      final stallLabel = find.text(stallName);
+      await tester.scrollUntilVisible(stallLabel, 160);
+      await tap(stallLabel);
+      final foodLabel = find.text(foodName);
+      await tester.scrollUntilVisible(foodLabel, 120);
+      await tap(foodLabel);
+    }
+
+    await openFood('Campus Cafe', 'Coffee');
+    await tester.scrollUntilVisible(find.byIcon(Icons.add), 120);
+    await tap(find.byIcon(Icons.add));
+    await tap(find.text('Add to Cart'));
+    ScaffoldMessenger.of(
+      tester.element(find.byType(Scaffold)),
+    ).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openFood('Campus Grill', 'Burger');
+    await tester.scrollUntilVisible(find.text('Meal'), 120);
+    await tap(find.text('Meal'));
+    await tap(find.text('Add to Cart'));
+    ScaffoldMessenger.of(
+      tester.element(find.byType(Scaffold)),
+    ).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(find.byTooltip('Cart'));
+
+    expect(find.text('₱195.00'), findsOneWidget);
+    await tap(find.text('Proceed to Checkout'));
+    await tester.scrollUntilVisible(find.text('Pay at Stall'), 120);
+    await tap(find.text('Pay at Stall'));
+    await tester.scrollUntilVisible(find.text('Place Order'), 120);
+    await tap(find.text('Place Order'));
+
+    expect(find.text('Order #12345678'), findsOneWidget);
+    expect(find.text('Payment: Pay at Stall'), findsOneWidget);
+    expect(appData.cart.items, isEmpty);
+    expect(appData.payment, 'Pay at Stall');
+    expect(appData.placedItems.map((item) => item.food.id), [
+      'Coffee',
+      'Burger',
+    ]);
+    expect(appData.placedItems.map((item) => item.quantity), [2, 1]);
+
+    await tap(find.text('Track order'));
+    expect(find.text('My Orders'), findsOneWidget);
+  });
+}

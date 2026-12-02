@@ -18,22 +18,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String? _error;
 
   Future<void> _placeOrder() async {
-    if (widget.appData.cart.items.isEmpty) return;
+    if (_placingOrder || widget.appData.cart.items.isEmpty) return;
 
     setState(() {
       _placingOrder = true;
       _error = null;
     });
-    final items = widget.appData.cart.items.toList();
+    final items = widget.appData.cart.items;
+    final paymentMethod = _paymentMethod;
 
     try {
       final order = await widget.appData.placeOrder(
         items: items,
-        paymentMethod: _paymentMethod,
+        paymentMethod: paymentMethod,
       );
-      widget.appData.cart.clearCart();
-
       if (!mounted) return;
+      widget.appData.cart.clearCart();
 
       await Navigator.pushReplacement(
         context,
@@ -41,7 +41,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           builder: (_) => _OrderConfirmationScreen(
             order: order,
             appData: widget.appData,
-            paymentMethod: _paymentMethod,
+            paymentMethod: paymentMethod,
           ),
         ),
       );
@@ -101,22 +101,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             onChanged: (value) {
               if (value != null) setState(() => _paymentMethod = value);
             },
-            child: const Column(
+            child: Column(
               children: [
                 RadioListTile<String>(
+                  enabled: !_placingOrder,
                   value: 'Cash on Pickup',
-                  title: Text('Cash on Pickup'),
+                  title: const Text('Cash on Pickup'),
                 ),
                 RadioListTile<String>(
+                  enabled: !_placingOrder,
                   value: 'Pay at Stall',
-                  title: Text('Pay at Stall'),
+                  title: const Text('Pay at Stall'),
                 ),
-
-                // FUTURE PAYMENT FEATURE:
-              // RadioListTile<String>(
-              //   value: 'GCash',
-              //   title: Text('GCash (Coming Soon)'),
-              // ),
               ],
             ),
           ),
@@ -161,7 +157,7 @@ class _OrderConfirmationScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Order Confirmation')),
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

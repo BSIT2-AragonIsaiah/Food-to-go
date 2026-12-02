@@ -344,6 +344,14 @@ begin
     raise exception 'Add items to your cart before placing an order.';
   end if;
 
+  -- Lock menu rows in the same order for every checkout. Inserting order
+  -- items updates these rows' order counts, so take the write lock upfront.
+  perform 1
+  from public.food_items
+  where id in (select value ->> 'food_id' from jsonb_array_elements(p_items))
+  order by id
+  for no key update;
+
   for v_item in select value from jsonb_array_elements(p_items)
   loop
     if coalesce(v_item ->> 'food_id', '') = '' then
@@ -368,8 +376,7 @@ begin
 
     select * into v_food
       from public.food_items
-      where id = v_item ->> 'food_id'
-      for share;
+      where id = v_item ->> 'food_id';
 
     if not found or not v_food.is_available then
       raise exception 'An item in your cart is no longer available.';

@@ -70,7 +70,9 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('My profile'));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
     final phone = find.widgetWithText(TextFormField, 'Phone number');
     await tester.enterText(phone, '+63 call 912-345-6789');
@@ -101,11 +103,12 @@ void main() {
     expect(find.text('Signed in as student@usjr.edu.ph'), findsOneWidget);
     expect(find.text('Find your next meal'), findsOneWidget);
     expect(find.text('Available stalls'), findsOneWidget);
-    expect(find.byTooltip('Log out'), findsOneWidget);
-    expect(find.byTooltip('My profile'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('My profile'));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
     expect(find.text('My Profile'), findsOneWidget);
     expect(find.text('Personal details'), findsOneWidget);
@@ -193,7 +196,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Administrator Dashboard'), findsOneWidget);
-    expect(find.text('Food Stall approval requests'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Approval Requests'));
+    await tester.pumpAndSettle();
+    expect(find.text('Food Stall Account Approvals'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     appData.dispose();
