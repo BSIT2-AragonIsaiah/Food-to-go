@@ -9,6 +9,8 @@ enum AdminSection {
   reports,
   concerns,
   approvalRequests,
+  topFavoriteFoods,
+  favoriteCategoryPerStall,
 }
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -138,6 +140,10 @@ class _AdminDashboardScreenState
         return 'Concerns';
       case AdminSection.approvalRequests:
         return 'Approval Requests';
+      case AdminSection.topFavoriteFoods:
+        return 'Top 3 Favorite Foods';
+      case AdminSection.favoriteCategoryPerStall:
+        return 'Favorite Category per Stall';
     }
   }
 
@@ -162,6 +168,7 @@ class _AdminDashboardScreenState
         ],
       ),
 
+      // ADMINISTRATOR SIDE DRAWER
       drawer: Drawer(
         child: SafeArea(
           child: Column(
@@ -209,6 +216,31 @@ class _AdminDashboardScreenState
                 icon: Icons.fact_check_outlined,
                 title: 'Approval Requests',
                 section: AdminSection.approvalRequests,
+              ),
+
+              const Divider(),
+
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'ANALYTICS',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ),
+
+              _drawerItem(
+                icon: Icons.leaderboard_outlined,
+                title: 'Top 3 Favorite Foods',
+                section: AdminSection.topFavoriteFoods,
+              ),
+
+              _drawerItem(
+                icon: Icons.category_outlined,
+                title: 'Favorite Category per Stall',
+                section: AdminSection.favoriteCategoryPerStall,
               ),
 
               const Spacer(),
@@ -268,6 +300,20 @@ class _AdminDashboardScreenState
 
       case AdminSection.approvalRequests:
         return _buildApprovalRequests();
+
+      case AdminSection.topFavoriteFoods:
+        return _buildAnalyticsPage(
+          'Top 3 Favorite Foods',
+          'Cross-user favorite totals require an administrator aggregation service. The current favorites list is restricted to the signed-in user.',
+          Icons.leaderboard_outlined,
+        );
+
+      case AdminSection.favoriteCategoryPerStall:
+        return _buildAnalyticsPage(
+          'Favorite Category per Stall',
+          'The current FoodItem model does not contain a category field. This feature needs category data before it can calculate accurate results.',
+          Icons.category_outlined,
+        );
     }
   }
 
@@ -315,36 +361,6 @@ class _AdminDashboardScreenState
 
         const SizedBox(height: 20),
 
-        Text(
-          'Top 3 Favorite Foods',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-
-        const SizedBox(height: 8),
-
-        _analyticsNotice(
-          'Cross-user favorite totals require an administrator '
-          'aggregation service. The current favorites list is '
-          'restricted to the signed-in user.',
-        ),
-
-        const SizedBox(height: 20),
-
-        Text(
-          'Favorite Category per Stall',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-
-        const SizedBox(height: 8),
-
-        _analyticsNotice(
-          'The current FoodItem model does not contain a category '
-          'field. This feature needs category data before it can '
-          'calculate accurate results.',
-        ),
-
-        const SizedBox(height: 20),
-
         FilledButton.icon(
           onPressed: () {
             setState(
@@ -354,6 +370,32 @@ class _AdminDashboardScreenState
           icon: const Icon(Icons.fact_check_outlined),
           label: const Text('Manage Approval Requests'),
         ),
+      ],
+    );
+  }
+
+  Widget _buildAnalyticsPage(
+    String title,
+    String message,
+    IconData icon,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 28),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _analyticsNotice(message),
       ],
     );
   }
@@ -482,13 +524,13 @@ class _AdminDashboardScreenState
                       }).toList(),
                       onChanged:
                           _approving || _availableStalls.isEmpty
-                          ? null
-                          : (value) {
-                              setState(() {
-                                _selectedStalls[account.userId] =
-                                    value;
-                              });
-                            },
+                              ? null
+                              : (value) {
+                                  setState(() {
+                                    _selectedStalls[account.userId] =
+                                        value;
+                                  });
+                                },
                     ),
 
                     const SizedBox(height: 12),
