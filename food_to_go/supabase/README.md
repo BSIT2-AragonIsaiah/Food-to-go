@@ -16,21 +16,15 @@
    menu items from their dashboard.
 3. Configure the `allow_usjr_email` auth hook with
    `allow_usjr_email.sql` if the project uses that hook.
-4. Create an admin account by first registering it normally, then mark the
-   account as admin from the SQL Editor using the query below. Replace the
-   email with the actual admin account:
-
-   ```sql
-   update auth.users
-   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
-     || '{"account_type":"admin"}'::jsonb
-   where lower(email) = lower('admin@example.com')
-   returning id, email, raw_app_meta_data;
-   ```
-
-   Sign out and sign back in after changing roles. Admins can then approve
-   pending Food Stall accounts and assign a storefront in the app.
-5. To run locally, use VS Code as usual. The existing project's Supabase URL
+4. Run `upgrade_admin_and_student.sql` in the same SQL Editor after
+   `schema.sql`. It installs the approval, favorite analytics, feedback,
+   and notification changes. If your project already has the Food to Go
+   pickup-order schema, run only the upgrade for this release. The upgrade can
+   be rerun.
+5. Create an account in Supabase Authentication, then edit the email in
+   `add_admin.sql` and run that file separately. Use a dedicated account for
+   administration. Sign out and back in after changing the role.
+6. To run locally, use VS Code as usual. The existing project's Supabase URL
    and publishable key are configured as defaults. To override them for
    another project, supply them at build/run time:
 

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -17,7 +16,7 @@ class AppData extends ChangeNotifier {
   AppData({SupabaseClient? client}) : this._(client, []);
 
   AppData.withStalls(List<FoodStall> initialStalls)
-      : this._(null, initialStalls);
+    : this._(null, initialStalls);
 
   AppData._(this._client, this._stalls) {
     cart.addListener(notifyListeners);
@@ -137,20 +136,14 @@ class AppData extends ChangeNotifier {
 
       for (final row in foodRows) {
         final item = FoodItem.fromMap(row);
-        menuByStall.putIfAbsent(
-          row['stall_id'] as String,
-          () => [],
-        ).add(item);
+        menuByStall.putIfAbsent(row['stall_id'] as String, () => []).add(item);
       }
 
       _stalls
         ..clear()
         ..addAll(
           stallRows.map(
-            (row) => FoodStall.fromMap(
-              row,
-              menu: menuByStall[row['id']] ?? [],
-            ),
+            (row) => FoodStall.fromMap(row, menu: menuByStall[row['id']] ?? []),
           ),
         );
 
@@ -158,12 +151,9 @@ class AppData extends ChangeNotifier {
         favoriteRows.map((row) => row['food_item_id'] as String),
       );
 
-      _likedStalls.addAll(
-        likeRows.map((row) => row['stall_id'] as String),
-      );
+      _likedStalls.addAll(likeRows.map((row) => row['stall_id'] as String));
 
-      _canManageStorefront =
-          storefrontId != null && results[4] == true;
+      _canManageStorefront = storefrontId != null && results[4] == true;
 
       _hasLoaded = true;
     } on TimeoutException {
@@ -183,11 +173,11 @@ class AppData extends ChangeNotifier {
 
         _loadError =
             message.contains('permission denied') &&
-                    message.contains('favorites')
-                ? 'Supabase denied access to your favorites table. Run '
-                    'GRANT SELECT, INSERT, DELETE ON public.favorites TO authenticated; '
-                    'in the Supabase SQL Editor, then tap Try again.'
-                : 'Supabase data request failed: ${error.message}';
+                message.contains('favorites')
+            ? 'Supabase denied access to your favorites table. Run '
+                  'GRANT SELECT, INSERT, DELETE ON public.favorites TO authenticated; '
+                  'in the Supabase SQL Editor, then tap Try again.'
+            : 'Supabase data request failed: ${error.message}';
       }
     } catch (error) {
       if (_loadGeneration == generation) {
@@ -205,18 +195,12 @@ class AppData extends ChangeNotifier {
     final userId = _userId;
 
     if (userId != null) {
-      await setUser(
-        userId,
-        storefrontId: _storefrontId,
-        force: true,
-      );
+      await setUser(userId, storefrontId: _storefrontId, force: true);
     }
   }
 
   Future<List<PendingStallAccount>> loadPendingStallAccounts() async {
-    final response = await _requireClient().rpc(
-      'list_pending_food_stall_accounts',
-    );
+    final response = await _requireClient().rpc('list_storefront_requests');
 
     if (response is! List) {
       throw const FormatException(
@@ -225,9 +209,7 @@ class AppData extends ChangeNotifier {
     }
 
     return response.map((row) {
-      if (row is! Map ||
-          row['user_id'] is! String ||
-          row['email'] is! String) {
+      if (row is! Map || row['user_id'] is! String || row['email'] is! String) {
         throw const FormatException(
           'Supabase returned an incomplete pending account.',
         );
@@ -236,16 +218,69 @@ class AppData extends ChangeNotifier {
       return PendingStallAccount(
         userId: row['user_id'] as String,
         email: row['email'] as String,
+        createdAt: DateTime.tryParse(
+          row['created_at'] as String? ?? '',
+        )?.toLocal(),
+        needsReview: row['needs_review'] == true,
       );
     }).toList();
   }
 
-  Future<Set<String>> loadAvailableStorefrontIds() async {
-    final ids = await _requireClient().rpc(
-      'list_available_storefront_ids',
-    );
+  Future<List<FoodStall>> loadAvailableStorefronts() async {
+    final rows = await _requireClient()
+        .rpc<List<dynamic>>('list_available_storefronts')
+        .timeout(_loadTimeout);
+    return rows
+        .map((row) => FoodStall.fromMap(row as Map<String, dynamic>, menu: []))
+        .toList();
+  }
 
-    return (ids as List).cast<String>().toSet();
+  Future<void> approveWithNewStorefront(String userId, String name) async {
+    await _requireClient().rpc<void>(
+      'approve_with_new_storefront',
+      params: {'p_user_id': userId, 'p_name': name},
+    );
+  }
+
+  Future<Map<String, dynamic>> loadFavoriteDashboard() async {
+    final result = await _requireClient()
+        .rpc<Map<String, dynamic>>('favorite_dashboard')
+        .timeout(_loadTimeout);
+    return result;
+  }
+
+  Future<void> submitFeedback({
+    required String kind,
+    required String subject,
+    required String description,
+    String? stallId,
+  }) async {
+    await _requireClient().from('student_feedback').insert({
+      'kind': kind,
+      'subject': subject,
+      'description': description,
+      'stall_id': stallId,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> loadFeedback(String kind) async {
+    return await _requireClient()
+        .from('student_feedback')
+        .select(
+          'id, subject, description, status, created_at, food_stalls(name)',
+        )
+        .eq('kind', kind)
+        .order('created_at', ascending: false)
+        .timeout(_loadTimeout);
+  }
+
+  Future<void> updateFeedbackStatus(String id, String status) async {
+    await _requireClient()
+        .from('student_feedback')
+        .update({'status': status})
+        .eq('id', id)
+        .select('id')
+        .single();
   }
 
   Future<void> approveFoodStallAccount({
@@ -254,10 +289,7 @@ class AppData extends ChangeNotifier {
   }) async {
     await _requireClient().rpc(
       'approve_food_stall_account',
-      params: {
-        'p_user_id': userId,
-        'p_stall_id': stallId,
-      },
+      params: {'p_user_id': userId, 'p_stall_id': stallId},
     );
   }
 
@@ -288,8 +320,7 @@ class AppData extends ChangeNotifier {
   bool isUpdatingLike(String stallId) {
     final userId = _userId;
 
-    return userId != null &&
-        _pendingLikes.contains((userId, stallId));
+    return userId != null && _pendingLikes.contains((userId, stallId));
   }
 
   Future<void> toggleStallLike(String stallId) async {
@@ -321,10 +352,7 @@ class AppData extends ChangeNotifier {
         await client
             .from('stall_likes')
             .upsert(
-              {
-                'user_id': userId,
-                'stall_id': stallId,
-              },
+              {'user_id': userId, 'stall_id': stallId},
               onConflict: 'user_id,stall_id',
               ignoreDuplicates: true,
             );
@@ -384,8 +412,7 @@ class AppData extends ChangeNotifier {
     final extension = fileName.split('.').last.toLowerCase();
     final contentType = _imageContentType(fileName, bytes);
 
-    final path =
-        '$stallId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+    final path = '$stallId/${DateTime.now().microsecondsSinceEpoch}.$extension';
 
     await client.storage
         .from(_foodImagesBucket)
@@ -395,9 +422,7 @@ class AppData extends ChangeNotifier {
           fileOptions: FileOptions(contentType: contentType),
         );
 
-    return client.storage
-        .from(_foodImagesBucket)
-        .getPublicUrl(path);
+    return client.storage.from(_foodImagesBucket).getPublicUrl(path);
   }
 
   Future<String> uploadProfileImage({
@@ -410,8 +435,7 @@ class AppData extends ChangeNotifier {
     final extension = fileName.split('.').last.toLowerCase();
     final contentType = _imageContentType(fileName, bytes);
 
-    final path =
-        '$userId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+    final path = '$userId/${DateTime.now().microsecondsSinceEpoch}.$extension';
 
     await client.storage
         .from(_profileImagesBucket)
@@ -421,9 +445,7 @@ class AppData extends ChangeNotifier {
           fileOptions: FileOptions(contentType: contentType),
         );
 
-    return client.storage
-        .from(_profileImagesBucket)
-        .getPublicUrl(path);
+    return client.storage.from(_profileImagesBucket).getPublicUrl(path);
   }
 
   Future<void> updatePersonalProfile({
@@ -479,10 +501,7 @@ class AppData extends ChangeNotifier {
       throw StateError('The assigned storefront could not be updated.');
     }
 
-    final updatedStall = FoodStall.fromMap(
-      row,
-      menu: stall.menu,
-    );
+    final updatedStall = FoodStall.fromMap(row, menu: stall.menu);
 
     stall
       ..name = updatedStall.name
@@ -507,9 +526,7 @@ class AppData extends ChangeNotifier {
     final contentType = contentTypes[extension];
 
     if (contentType == null) {
-      throw const FormatException(
-        'Choose a JPG, PNG, WebP, or GIF image.',
-      );
+      throw const FormatException('Choose a JPG, PNG, WebP, or GIF image.');
     }
 
     if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
@@ -521,10 +538,7 @@ class AppData extends ChangeNotifier {
     return contentType;
   }
 
-  Future<void> updateFood(
-    String stallId,
-    FoodItem updatedFood,
-  ) async {
+  Future<void> updateFood(String stallId, FoodItem updatedFood) async {
     final client = _requireClient();
     final stall = getStall(stallId);
 
@@ -544,14 +558,10 @@ class AppData extends ChangeNotifier {
       throw StateError('The menu item could not be updated.');
     }
 
-    final index = stall.menu.indexWhere(
-      (item) => item.id == updatedFood.id,
-    );
+    final index = stall.menu.indexWhere((item) => item.id == updatedFood.id);
 
     if (index == -1) {
-      throw StateError(
-        'Menu item "${updatedFood.id}" was not found.',
-      );
+      throw StateError('Menu item "${updatedFood.id}" was not found.');
     }
 
     stall.menu[index] = FoodItem.fromMap(row);
@@ -578,10 +588,7 @@ class AppData extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> toggleAvailability(
-    String stallId,
-    String foodId,
-  ) async {
+  Future<void> toggleAvailability(String stallId, String foodId) async {
     final client = _requireClient();
     final stall = getStall(stallId);
     final food = getFood(foodId);
@@ -592,23 +599,17 @@ class AppData extends ChangeNotifier {
 
     final row = await client
         .from('food_items')
-        .update({
-          'is_available': !food.isAvailable,
-        })
+        .update({'is_available': !food.isAvailable})
         .eq('id', foodId)
         .eq('stall_id', stallId)
         .select()
         .maybeSingle();
 
     if (row == null) {
-      throw StateError(
-        'The menu item availability could not be updated.',
-      );
+      throw StateError('The menu item availability could not be updated.');
     }
 
-    final index = stall.menu.indexWhere(
-      (item) => item.id == foodId,
-    );
+    final index = stall.menu.indexWhere((item) => item.id == foodId);
 
     stall.menu[index] = FoodItem.fromMap(row);
     notifyListeners();
@@ -620,9 +621,7 @@ class AppData extends ChangeNotifier {
   // Uses the existing food_items.created_at column.
   // ============================================================
 
-  Future<List<Map<String, dynamic>>> loadRecentProducts({
-    int days = 7,
-  }) async {
+  Future<List<Map<String, dynamic>>> loadRecentProducts({int days = 7}) async {
     final cutoff = DateTime.now()
         .subtract(Duration(days: days))
         .toUtc()
@@ -630,19 +629,61 @@ class AppData extends ChangeNotifier {
 
     final rows = await _requireClient()
         .from('food_items')
-        .select('id, name, stall_id, created_at')
+        .select('id, name, stall_id, created_at, food_stalls(name)')
         .eq('is_available', true)
         .gte('created_at', cutoff)
         .order('created_at', ascending: false)
         .limit(30)
         .timeout(_loadTimeout);
 
-    return List<Map<String, dynamic>>.from(rows);
+    if (rows.isEmpty) return rows;
+    final readRows = await _requireClient()
+        .from('product_notification_reads')
+        .select('food_item_id')
+        .inFilter('food_item_id', rows.map((row) => row['id']).toList())
+        .timeout(_loadTimeout);
+    final readIds = readRows.map((row) => row['food_item_id']).toSet();
+    return [
+      for (final row in rows) {...row, 'seen': readIds.contains(row['id'])},
+    ];
   }
 
-  Future<List<PickupOrder>> loadPickupOrders({
-    String? stallId,
-  }) async {
+  Future<(FoodItem, FoodStall)> loadNotifiedProduct(String id) async {
+    final generation = _loadGeneration;
+    final row = await _requireClient()
+        .from('food_items')
+        .select('*, food_stalls(*)')
+        .eq('id', id)
+        .eq('is_available', true)
+        .maybeSingle()
+        .timeout(_loadTimeout);
+    if (generation != _loadGeneration || row == null) {
+      throw StateError('This product is no longer available.');
+    }
+    final food = FoodItem.fromMap(row);
+    final stallRow = row['food_stalls'] as Map<String, dynamic>;
+    final stall =
+        getStall(stallRow['id'] as String) ??
+        FoodStall.fromMap(stallRow, menu: []);
+    if (getStall(stall.id) == null) _stalls.add(stall);
+    final index = stall.menu.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      stall.menu.add(food);
+    } else {
+      stall.menu[index] = food;
+    }
+    notifyListeners();
+    return (food, stall);
+  }
+
+  Future<void> markProductSeen(String id) async {
+    await _requireClient()
+        .from('product_notification_reads')
+        .upsert({'food_item_id': id}, ignoreDuplicates: true)
+        .timeout(_loadTimeout);
+  }
+
+  Future<List<PickupOrder>> loadPickupOrders({String? stallId}) async {
     final rows = await _requireClient()
         .rpc<List<dynamic>>(
           'list_pickup_orders',
@@ -650,16 +691,10 @@ class AppData extends ChangeNotifier {
         )
         .timeout(_loadTimeout);
 
-    return rows
-        .cast<Map<String, dynamic>>()
-        .map(PickupOrder.fromMap)
-        .toList();
+    return rows.cast<Map<String, dynamic>>().map(PickupOrder.fromMap).toList();
   }
 
-  Future<void> advancePickupOrder(
-    String stallId,
-    PickupOrder order,
-  ) async {
+  Future<void> advancePickupOrder(String stallId, PickupOrder order) async {
     await _requireClient()
         .rpc<void>(
           'advance_pickup_order',
@@ -696,21 +731,15 @@ class AppData extends ChangeNotifier {
     );
 
     if (response is! Map) {
-      throw const FormatException(
-        'Supabase returned an invalid order result.',
-      );
+      throw const FormatException('Supabase returned an invalid order result.');
     }
 
     final total = response['total'];
     final itemCount = response['item_count'];
     final orderId = response['order_id'];
 
-    if (total is! num ||
-        itemCount is! num ||
-        orderId is! String) {
-      throw const FormatException(
-        'Supabase returned an incomplete order.',
-      );
+    if (total is! num || itemCount is! num || orderId is! String) {
+      throw const FormatException('Supabase returned an incomplete order.');
     }
 
     for (final item in items) {
@@ -734,9 +763,7 @@ class AppData extends ChangeNotifier {
     final client = _client;
 
     if (client == null) {
-      throw StateError(
-        'Supabase is not configured for this application.',
-      );
+      throw StateError('Supabase is not configured for this application.');
     }
 
     return client;
@@ -746,9 +773,7 @@ class AppData extends ChangeNotifier {
     final userId = _userId;
 
     if (userId == null) {
-      throw StateError(
-        'Sign in before saving account data.',
-      );
+      throw StateError('Sign in before saving account data.');
     }
 
     return userId;
@@ -766,8 +791,12 @@ class PendingStallAccount {
   const PendingStallAccount({
     required this.userId,
     required this.email,
+    this.createdAt,
+    this.needsReview = false,
   });
 
+  final DateTime? createdAt;
+  final bool needsReview;
   final String userId;
   final String email;
 }

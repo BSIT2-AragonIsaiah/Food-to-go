@@ -7,6 +7,38 @@ import 'package:food_to_go/home_screen.dart';
 import 'package:food_to_go/models/food_stall.dart';
 import 'package:food_to_go/services/app_data.dart';
 
+class _AdminTestData extends AppData {
+  _AdminTestData() : super.withStalls([]);
+
+  bool approved = false;
+
+  @override
+  Future<List<PendingStallAccount>> loadPendingStallAccounts() async => approved
+      ? []
+      : [
+          const PendingStallAccount(
+            userId: 'stall-user',
+            email: 'owner@example.com',
+          ),
+        ];
+
+  @override
+  Future<List<FoodStall>> loadAvailableStorefronts() async => [];
+
+  @override
+  Future<Map<String, dynamic>> loadFavoriteDashboard() async => {
+    'foods': [],
+    'categories': [],
+  };
+
+  @override
+  Future<void> approveWithNewStorefront(String userId, String name) async {
+    expect(userId, 'stall-user');
+    expect(name, 'Campus Cafe');
+    approved = true;
+  }
+}
+
 void main() {
   test('USJ-R email detection is case-insensitive and exact', () {
     expect(isUsjrEmail('student@usjr.edu.ph'), isTrue);
@@ -70,7 +102,9 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('My profile'));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
     final phone = find.widgetWithText(TextFormField, 'Phone number');
     await tester.enterText(phone, '+63 call 912-345-6789');
@@ -101,11 +135,12 @@ void main() {
     expect(find.text('Signed in as student@usjr.edu.ph'), findsOneWidget);
     expect(find.text('Find your next meal'), findsOneWidget);
     expect(find.text('Available stalls'), findsOneWidget);
-    expect(find.byTooltip('Log out'), findsOneWidget);
-    expect(find.byTooltip('My profile'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('My profile'));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
     expect(find.text('My Profile'), findsOneWidget);
     expect(find.text('Personal details'), findsOneWidget);
@@ -178,7 +213,7 @@ void main() {
   });
 
   testWidgets('admin account opens approval dashboard', (tester) async {
-    final appData = AppData.withStalls([]);
+    final appData = _AdminTestData();
 
     await tester.pumpWidget(
       MaterialApp(
@@ -193,7 +228,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Administrator Dashboard'), findsOneWidget);
-    expect(find.text('Food Stall approval requests'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Approval Requests'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Food Stall Account Approvals'), findsOneWidget);
+    await tester.tap(find.text('Create storefront'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Campus Cafe');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm approval'));
+    await tester.pumpAndSettle();
+    expect(appData.approved, isTrue);
+    expect(find.text('No requests need your attention.'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     appData.dispose();

@@ -198,17 +198,7 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
-  void _openNotifications(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => NotificationsScreen(
-          appData: appData,
-        ),
-      ),
-    );
-  }
-
+  // Open Settings
   void _openSettings(BuildContext context) {
     Navigator.push(
       context,
@@ -257,7 +247,17 @@ class _CustomerHome extends StatelessWidget {
             icon: Badge(
               isLabelVisible: appData.cart.totalItems > 0,
               label: Text('${appData.cart.totalItems}'),
-              child: const Icon(Icons.shopping_cart_outlined),
+              child: const Icon(
+                Icons.shopping_cart_outlined,
+              ),
+            ),
+          ),
+          NotificationButton(appData: appData),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => _openSettings(context),
+            icon: const Icon(
+              Icons.settings_outlined,
             ),
           ),
         ],
@@ -632,7 +632,7 @@ class _OwnerDashboard extends StatelessWidget {
 
           const SizedBox(height: 6),
 
-          Text(email),
+          Text('Signed in as $email'),
 
           const SizedBox(height: 22),
 
