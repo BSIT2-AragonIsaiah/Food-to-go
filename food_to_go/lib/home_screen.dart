@@ -206,18 +206,6 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
-  // Open Notifications
-  void _openNotifications(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => NotificationsScreen(
-          appData: appData,
-        ),
-      ),
-    );
-  }
-
   // Open Settings
   void _openSettings(BuildContext context) {
     Navigator.push(
@@ -282,13 +270,7 @@ class _CustomerHome extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () => _openNotifications(context),
-            icon: const Icon(
-              Icons.notifications_none,
-            ),
-          ),
+          NotificationButton(appData: appData),
           IconButton(
             tooltip: 'Settings',
             onPressed: () => _openSettings(context),
@@ -599,7 +581,7 @@ class _OwnerDashboard extends StatelessWidget {
 
           const SizedBox(height: 6),
 
-          Text(email),
+          Text('Signed in as $email'),
 
           const SizedBox(height: 22),
 

@@ -20,6 +20,9 @@ class OwnerMenuScreen extends StatelessWidget {
     final descriptionController = TextEditingController(
       text: existing?.description ?? '',
     );
+    final categoryController = TextEditingController(
+      text: existing?.category == 'Uncategorized' ? '' : existing?.category,
+    );
     final imageController = TextEditingController(
       text: existing?.imageUrl ?? '',
     );
@@ -123,6 +126,14 @@ class OwnerMenuScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
+                          controller: categoryController,
+                          maxLength: 50,
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
                           controller: imageController,
                           onChanged: (_) => setDialogState(() {}),
                           decoration: const InputDecoration(
@@ -214,6 +225,9 @@ class OwnerMenuScreen extends StatelessWidget {
                             name: nameController.text.trim(),
                             description: descriptionController.text.trim(),
                             imageUrl: imageController.text.trim(),
+                            category: categoryController.text.trim().isEmpty
+                                ? 'Uncategorized'
+                                : categoryController.text.trim(),
                             soloPrice: double.parse(soloController.text.trim()),
                             mealPrice: double.parse(mealController.text.trim()),
                             isAvailable: existing?.isAvailable ?? true,
@@ -269,6 +283,7 @@ class OwnerMenuScreen extends StatelessWidget {
 
     nameController.dispose();
     descriptionController.dispose();
+    categoryController.dispose();
     imageController.dispose();
     soloController.dispose();
     mealController.dispose();
