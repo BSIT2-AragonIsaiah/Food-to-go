@@ -65,7 +65,6 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context) {
-    // Pending Food Stall account
     if (accountType == AccountType.pending ||
         (accountType == AccountType.foodStall &&
             storefrontId == null)) {
@@ -76,7 +75,6 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
-    // Loading data
     if (appData.isLoading) {
       return const Scaffold(
         body: Center(
@@ -85,7 +83,6 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
-    // Supabase loading error
     if (appData.loadError != null) {
       return Scaffold(
         body: Center(
@@ -119,7 +116,6 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
-    // Food Stall Owner dashboard
     if (accountType == AccountType.foodStall) {
       final stall = appData.getStall(storefrontId!);
 
@@ -143,7 +139,6 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
-    // Administrator dashboard
     if (accountType == AccountType.admin) {
       return AdminDashboardScreen(
         appData: appData,
@@ -151,7 +146,6 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
-    // Regular User dashboard
     return _CustomerHome(
       email: email,
       appData: appData,
@@ -181,7 +175,6 @@ class _CustomerHome extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onOpenCart;
 
-  // Open a food stall
   void _openStall(BuildContext context, FoodStall stall) {
     Navigator.push(
       context,
@@ -194,7 +187,6 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
-  // Open Favorites
   void _openFavorites(BuildContext context) {
     Navigator.push(
       context,
@@ -221,7 +213,6 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
-  // Open Reports and Concerns
   void _openReportsConcerns(BuildContext context) {
     Navigator.push(
       context,
@@ -233,7 +224,6 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
-  // Open My Orders
   void _openOrders(BuildContext context) {
     Navigator.push(
       context,
@@ -249,16 +239,8 @@ class _CustomerHome extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: MediaQuery.sizeOf(context).width < 400
-            ? null
-            : const Icon(Icons.restaurant_menu),
         title: const Text('Food to Go'),
         actions: [
-          IconButton(
-            tooltip: 'Favorites',
-            onPressed: () => _openFavorites(context),
-            icon: const Icon(Icons.favorite_border),
-          ),
           IconButton(
             tooltip: 'Cart',
             onPressed: onOpenCart,
@@ -281,6 +263,103 @@ class _CustomerHome extends StatelessWidget {
         ],
       ),
 
+      // REGULAR USER SIDE DRAWER
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                color: Theme.of(context).colorScheme.primaryContainer,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CircleAvatar(
+                      radius: 28,
+                      child: Icon(Icons.person_outline),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Food to Go',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const Text('Regular User'),
+                    const SizedBox(height: 4),
+                    Text(
+                      email,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+
+              ListTile(
+                leading: const Icon(Icons.favorite_border),
+                title: const Text('Favorites'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openFavorites(context);
+                },
+              ),
+
+              ListTile(
+                leading: const Icon(Icons.notifications_none),
+                title: const Text('Notifications'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openNotifications(context);
+                },
+              ),
+
+              ListTile(
+                leading: const Icon(Icons.settings_outlined),
+                title: const Text('Settings'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openSettings(context);
+                },
+              ),
+
+              // MY ORDERS
+              ListTile(
+                leading: const Icon(
+                  Icons.receipt_long_outlined,
+                ),
+                title: const Text('My Orders'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openOrders(context);
+                },
+              ),
+
+              // REPORTS AND CONCERNS
+              ListTile(
+                leading: const Icon(Icons.support_agent),
+                title: const Text('Reports & Concerns'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openReportsConcerns(context);
+                },
+              ),
+
+              const Spacer(),
+              const Divider(),
+
+              ListTile(
+                leading: const Icon(
+                  Icons.logout,
+                  color: Colors.red,
+                ),
+                title: const Text('Log out'),
+                onTap: onSignOut,
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      // REGULAR USER DASHBOARD BODY
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
@@ -339,33 +418,6 @@ class _CustomerHome extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // MY ORDERS
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => _openOrders(context),
-              icon: const Icon(
-                Icons.receipt_long_outlined,
-              ),
-              label: const Text('My Orders'),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // REPORTS AND CONCERNS
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () =>
-                  _openReportsConcerns(context),
-              icon: const Icon(Icons.support_agent),
-              label: const Text('Reports & Concerns'),
             ),
           ),
 
@@ -532,7 +584,6 @@ class _OwnerDashboard extends StatelessWidget {
   final Map<String, dynamic> profileMetadata;
   final VoidCallback onSignOut;
 
-  // Owner Profile remains accessible
   void _openProfile(BuildContext context) {
     Navigator.push(
       context,
@@ -632,7 +683,6 @@ class _OwnerDashboard extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          // MANAGE MENU
           FilledButton.icon(
             onPressed: () {
               Navigator.push(
@@ -651,7 +701,6 @@ class _OwnerDashboard extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          // STALL ORDERS
           OutlinedButton.icon(
             onPressed: () => Navigator.push(
               context,
