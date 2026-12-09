@@ -32,6 +32,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _stallDescriptionController;
   late final TextEditingController _stallPhoneController;
   late final TextEditingController _stallEmailController;
+  late final TextEditingController _opensAt;
+  late final TextEditingController _closesAt;
+  late final TextEditingController _pickupMinutes;
+  late bool _ordersPaused;
 
   String? _avatarUrl;
   Uint8List? _selectedAvatar;
@@ -63,6 +67,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _stallPhoneController = TextEditingController(
       text: widget.stall?.contactPhone ?? '',
     );
+    _opensAt = TextEditingController(text: widget.stall?.opensAt);
+    _closesAt = TextEditingController(text: widget.stall?.closesAt);
+    _pickupMinutes = TextEditingController(
+      text: '${widget.stall?.pickupMinutes ?? 15}',
+    );
+    _ordersPaused = widget.stall?.ordersPaused ?? false;
     _stallEmailController = TextEditingController(
       text: widget.stall?.contactEmail ?? '',
     );
@@ -76,6 +86,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _stallDescriptionController.dispose();
     _stallPhoneController.dispose();
     _stallEmailController.dispose();
+    _opensAt.dispose();
+    _closesAt.dispose();
+    _pickupMinutes.dispose();
     super.dispose();
   }
 
@@ -141,6 +154,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  String? _validateStallTime(String? value) {
+    final time = value?.trim() ?? '';
+    if (_opensAt.text.trim().isEmpty && _closesAt.text.trim().isEmpty) {
+      return null;
+    }
+    if (!RegExp(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]$').hasMatch(time)) {
+      return 'Enter a time in HH:mm format.';
+    }
+    return null;
+  }
+
   Future<void> _saveStallProfile() async {
     if (!_stallFormKey.currentState!.validate()) return;
     final stall = widget.stall;
@@ -154,6 +178,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         description: _stallDescriptionController.text,
         contactPhone: _stallPhoneController.text,
         contactEmail: _stallEmailController.text,
+        ordersPaused: _ordersPaused,
+        opensAt: _opensAt.text.trim().isEmpty ? null : _opensAt.text.trim(),
+        closesAt: _closesAt.text.trim().isEmpty ? null : _closesAt.text.trim(),
+        pickupMinutes: int.parse(_pickupMinutes.text.trim()),
       );
       if (mounted) _showMessage('Storefront profile saved.');
     } catch (error) {
@@ -387,6 +415,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         },
                       ),
                       const SizedBox(height: 18),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Pause new orders'),
+                        value: _ordersPaused,
+                        onChanged: _savingStall
+                            ? null
+                            : (value) => setState(() => _ordersPaused = value),
+                      ),
+                      const Text(
+                        'Daily hours in Philippine time. Leave both blank for no schedule.',
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _opensAt,
+                        enabled: !_savingStall,
+                        decoration: const InputDecoration(
+                          labelText: 'Opens at (HH:mm)',
+                        ),
+                        validator: _validateStallTime,
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _closesAt,
+                        enabled: !_savingStall,
+                        decoration: const InputDecoration(
+                          labelText: 'Closes at (HH:mm)',
+                        ),
+                        validator: _validateStallTime,
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _pickupMinutes,
+                        enabled: !_savingStall,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Estimated pickup time (minutes)',
+                        ),
+                        validator: (value) {
+                          final minutes = int.tryParse(value?.trim() ?? '');
+                          return minutes == null || minutes < 1 || minutes > 180
+                              ? 'Enter a number from 1 to 180.'
+                              : null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
                       FilledButton(
                         onPressed: _savingStall ? null : _saveStallProfile,
                         child: _savingStall

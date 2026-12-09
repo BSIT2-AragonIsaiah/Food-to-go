@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/pickup_order.dart';
 import '../services/app_data.dart';
+import 'cart_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key, required this.appData, this.stallId});
@@ -79,6 +80,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+  Future<void> _orderAgain(PickupOrder order) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final result = await widget.appData.addOrderItemsToCart(order);
+      if (!mounted) return;
+      final original = order.items.fold<int>(
+        0,
+        (sum, item) => sum + (item['quantity'] as int),
+      );
+      if (result.added == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The items from this order are unavailable.'),
+          ),
+        );
+        return;
+      }
+      final notices = [
+        if (result.added < original) 'Some items could not be added.',
+        if (result.pricesChanged) 'Some prices changed since your last order.',
+      ];
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CartScreen(
+            appData: widget.appData,
+            notice: notices.isEmpty ? null : notices.join(' '),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Unable to reorder: $error')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final orders = _orders;
@@ -135,6 +178,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
             for (final item in order.items)
               Text(
                 '${item['quantity']} × ${item['name']} (${item['type']}) · ₱${(item['subtotal'] as num).toStringAsFixed(2)}',
+              ),
+            if (widget.stallId == null && order.status == 'completed')
+              OutlinedButton(
+                onPressed: _saving ? null : () => _orderAgain(order),
+                child: const Text('Order again'),
               ),
             if (widget.stallId != null && action != null) ...[
               const SizedBox(height: 12),

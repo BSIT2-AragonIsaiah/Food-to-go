@@ -80,22 +80,36 @@ void main() {
     }
 
     Future<void> openFood(String stallName, String foodName) async {
-      final stallLabel = find.text(stallName);
-      await tester.scrollUntilVisible(stallLabel, 160);
+      final stallLabel = find.descendant(
+        of: find.byType(Card),
+        matching: find.text(stallName),
+      );
+      await tester.scrollUntilVisible(
+        stallLabel,
+        160,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tap(stallLabel);
       final foodLabel = find.text(foodName);
       await tester.scrollUntilVisible(foodLabel, 120);
       await tap(foodLabel);
     }
 
+    await tap(find.byTooltip('Open navigation menu'));
+    await tap(find.text('See all stalls'));
     await openFood('Campus Cafe', 'Coffee');
     await tester.scrollUntilVisible(find.byIcon(Icons.add), 120);
     await tap(find.byIcon(Icons.add));
     await tap(find.text('Add to Cart'));
-    ScaffoldMessenger.of(
-      tester.element(find.byType(Scaffold)),
-    ).removeCurrentSnackBar();
+    expect(find.text('Coffee added to cart.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+    expect(find.text('Coffee added to cart.'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -106,6 +120,8 @@ void main() {
     ScaffoldMessenger.of(
       tester.element(find.byType(Scaffold)),
     ).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();

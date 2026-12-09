@@ -5,7 +5,6 @@ import '../models/food_item.dart';
 import '../models/food_stall.dart';
 import '../services/app_data.dart';
 import '../widgets/food_image.dart';
-import 'cart_screen.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
@@ -32,26 +31,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       : widget.food.soloPrice;
 
   void _addToCart() {
-    if (!widget.food.isAvailable) return;
+    if (!widget.food.isAvailable || !widget.stall.acceptsOrders) return;
 
     widget.appData.cart.addItem(widget.food, _selectedType, _quantity);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${widget.food.name} added to cart.'),
-        action: SnackBarAction(
-          label: 'View Cart',
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => CartScreen(appData: widget.appData),
-              ),
-            );
-          },
+    final width = MediaQuery.sizeOf(context).width;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${widget.food.name} added to cart.'),
+          behavior: SnackBarBehavior.floating,
+          width: width > 460 ? 440 : width - 24,
+          duration: const Duration(seconds: 2),
+          showCloseIcon: true,
         ),
-      ),
-    );
+      );
 
     Navigator.pop(context);
   }
@@ -193,9 +189,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton.icon(
-            onPressed: food.isAvailable ? _addToCart : null,
+            onPressed: food.isAvailable && widget.stall.acceptsOrders
+                ? _addToCart
+                : null,
             icon: const Icon(Icons.shopping_cart_outlined),
-            label: Text(food.isAvailable ? 'Add to Cart' : 'Unavailable'),
+            label: Text(
+              food.isAvailable && widget.stall.acceptsOrders
+                  ? 'Add to Cart'
+                  : 'Unavailable',
+            ),
             style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
           ),
         ),

@@ -5,9 +5,10 @@ import '../widgets/food_image.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatelessWidget {
-  const CartScreen({super.key, required this.appData});
+  const CartScreen({super.key, required this.appData, this.notice});
 
   final AppData appData;
+  final String? notice;
 
   void _checkout(BuildContext context) {
     if (appData.cart.items.isEmpty) return;
@@ -59,6 +60,11 @@ class CartScreen extends StatelessWidget {
 
           return Column(
             children: [
+              if (notice case final message?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(message),
+                ),
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),

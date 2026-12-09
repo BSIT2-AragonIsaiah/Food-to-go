@@ -9,46 +9,30 @@ class CartService extends ChangeNotifier {
   List<CartItem> get items => List.unmodifiable(_items);
 
   int get totalItems {
-    return _items.fold(
-      0,
-      (total, item) => total + item.quantity,
-    );
+    return _items.fold(0, (total, item) => total + item.quantity);
   }
 
   double get totalPrice {
-    return _items.fold(
-      0,
-      (total, item) => total + item.subtotal,
-    );
+    return _items.fold(0, (total, item) => total + item.subtotal);
   }
 
-  void addItem(
-    FoodItem food,
-    PurchaseType type,
-    int quantity,
-  ) {
+  void addItem(FoodItem food, PurchaseType type, int quantity) {
     if (quantity < 1) return;
 
     final index = _items.indexWhere(
-      (item) =>
-          item.food.id == food.id &&
-          item.purchaseType == type,
+      (item) => item.food.id == food.id && item.purchaseType == type,
     );
 
     if (index != -1) {
       final existing = _items[index];
 
-      _items[index] = existing.copyWith(
+      _items[index] = CartItem(
+        food: food,
+        purchaseType: type,
         quantity: existing.quantity + quantity,
       );
     } else {
-      _items.add(
-        CartItem(
-          food: food,
-          purchaseType: type,
-          quantity: quantity,
-        ),
-      );
+      _items.add(CartItem(food: food, purchaseType: type, quantity: quantity));
     }
 
     notifyListeners();
@@ -62,9 +46,7 @@ class CartService extends ChangeNotifier {
       return;
     }
 
-    _items[index] = _items[index].copyWith(
-      quantity: quantity,
-    );
+    _items[index] = _items[index].copyWith(quantity: quantity);
 
     notifyListeners();
   }

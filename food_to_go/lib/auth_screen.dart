@@ -27,6 +27,7 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _stallNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
@@ -67,6 +68,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void dispose() {
     _authSubscription?.cancel();
+    _stallNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
@@ -87,11 +89,18 @@ class _AuthScreenState extends State<AuthScreen> {
       return 'Regular accounts must use an @usjr.edu.ph email.';
     }
 
+    if (_creatingAccount &&
+        _selectedType == AccountType.foodStall &&
+        !email.toLowerCase().endsWith('@gmail.com')) {
+      return 'Enter a Gmail address for your stall account.';
+    }
+
     return null;
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_loading || !_formKey.currentState!.validate()) return;
+    FocusManager.instance.primaryFocus?.unfocus();
 
     if (!widget.supabaseConfigured) {
       setState(() {
@@ -120,6 +129,8 @@ class _AuthScreenState extends State<AuthScreen> {
             'requested_account_type': _selectedType == AccountType.foodStall
                 ? 'foodstall'
                 : 'regular',
+            if (_selectedType == AccountType.foodStall)
+              'requested_stall_name': _stallNameController.text.trim(),
           },
         );
 
@@ -255,7 +266,7 @@ class _AuthScreenState extends State<AuthScreen> {
           Text(
             _selectedType == AccountType.regular
                 ? 'For students and professors (USJ-R email required)'
-                : 'For food stall accounts (any valid email)',
+                : 'For food stall accounts (Gmail required)',
             textAlign: TextAlign.center,
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
           ),
@@ -266,6 +277,24 @@ class _AuthScreenState extends State<AuthScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_creatingAccount &&
+                  _selectedType == AccountType.foodStall) ...[
+                TextFormField(
+                  controller: _stallNameController,
+                  textInputAction: TextInputAction.next,
+                  textCapitalization: TextCapitalization.words,
+                  maxLength: 80,
+                  decoration: const InputDecoration(
+                    labelText: 'Stall name',
+                    prefixIcon: Icon(Icons.storefront_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter your stall name.'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+              ],
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
@@ -273,7 +302,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 autofillHints: const [AutofillHints.email],
                 autocorrect: false,
                 decoration: InputDecoration(
-                  labelText: 'Email address',
+                  labelText:
+                      _creatingAccount && _selectedType == AccountType.foodStall
+                      ? 'Gmail address'
+                      : 'Email address',
                   hintText:
                       _creatingAccount && _selectedType == AccountType.regular
                       ? 'name@usjr.edu.ph'
@@ -286,6 +318,7 @@ class _AuthScreenState extends State<AuthScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _passwordController,
+                onFieldSubmitted: _creatingAccount ? null : (_) => _submit(),
                 obscureText: _obscurePassword,
                 textInputAction: _creatingAccount
                     ? TextInputAction.next
@@ -327,6 +360,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _confirmController,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _submit(),
                   obscureText: _obscurePassword,
                   decoration: const InputDecoration(
                     labelText: 'Confirm password',

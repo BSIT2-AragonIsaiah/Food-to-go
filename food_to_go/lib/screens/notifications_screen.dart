@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/app_data.dart';
+import '../models/pickup_order.dart';
+import 'orders_screen.dart';
 import 'product_detail_screen.dart';
 
 class NotificationButton extends StatefulWidget {
@@ -39,10 +41,15 @@ class _NotificationButtonState extends State<NotificationButton> {
     if (_loading) return;
     _loading = true;
     try {
-      final products = await widget.appData.loadRecentProducts();
+      final (products, readyOrders) = await (
+        widget.appData.loadRecentProducts(),
+        widget.appData.loadReadyOrders(),
+      ).wait;
       if (mounted) {
         setState(
-          () => _unseen = products.where((item) => item['seen'] != true).length,
+          () => _unseen =
+              products.where((item) => item['seen'] != true).length +
+              readyOrders.length,
         );
       }
     } catch (_) {
@@ -89,17 +96,23 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  late Future<List<Map<String, dynamic>>> _products;
+  late Future<(List<Map<String, dynamic>>, List<PickupOrder>)> _products;
   bool _opening = false;
 
   @override
   void initState() {
     super.initState();
-    _products = widget.appData.loadRecentProducts();
+    _products = _loadNotifications();
   }
 
+  Future<(List<Map<String, dynamic>>, List<PickupOrder>)>
+  _loadNotifications() => (
+    widget.appData.loadRecentProducts(),
+    widget.appData.loadReadyOrders(),
+  ).wait;
+
   void _reload() {
-    final products = widget.appData.loadRecentProducts();
+    final products = _loadNotifications();
     setState(() {
       _products = products;
     });
@@ -150,7 +163,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: FutureBuilder<(List<Map<String, dynamic>>, List<PickupOrder>)>(
         future: _products,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -164,13 +177,33 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ),
             );
           }
-          final products = snapshot.data ?? [];
-          if (products.isEmpty) {
-            return const Center(child: Text('No new products yet.'));
+          final (products, readyOrders) = snapshot.data!;
+          if (products.isEmpty && readyOrders.isEmpty) {
+            return const Center(child: Text('No notifications yet.'));
           }
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              for (final order in readyOrders)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.takeout_dining_outlined),
+                    title: const Text('Ready for pickup'),
+                    subtitle: Text(
+                      '${order.stallName} · #${order.id.substring(0, 8)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OrdersScreen(appData: widget.appData),
+                        ),
+                      );
+                      if (mounted) _reload();
+                    },
+                  ),
+                ),
               for (final product in products)
                 Card(
                   child: ListTile(

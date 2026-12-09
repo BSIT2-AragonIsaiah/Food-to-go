@@ -222,24 +222,40 @@ class AppData extends ChangeNotifier {
           row['created_at'] as String? ?? '',
         )?.toLocal(),
         needsReview: row['needs_review'] == true,
+        requestedName: row['requested_name'] as String?,
       );
     }).toList();
   }
 
-  Future<List<FoodStall>> loadAvailableStorefronts() async {
-    final rows = await _requireClient()
-        .rpc<List<dynamic>>('list_available_storefronts')
-        .timeout(_loadTimeout);
-    return rows
-        .map((row) => FoodStall.fromMap(row as Map<String, dynamic>, menu: []))
-        .toList();
+  Future<void> approveRequestedStorefront(PendingStallAccount account) async {
+    await _requireClient().rpc<void>(
+      'approve_requested_storefront',
+      params: {
+        'p_user_id': account.userId,
+        'p_expected_name': account.requestedName,
+      },
+    );
   }
 
-  Future<void> approveWithNewStorefront(String userId, String name) async {
-    await _requireClient().rpc<void>(
-      'approve_with_new_storefront',
-      params: {'p_user_id': userId, 'p_name': name},
-    );
+  Future<void> declineStorefrontRequest(String userId, String reason) async {
+    await _requireClient()
+        .rpc<void>(
+          'decline_storefront_request',
+          params: {'p_user_id': userId, 'p_reason': reason},
+        )
+        .timeout(_loadTimeout);
+  }
+
+  Future<String?> loadStorefrontDeclineReason() async => await _requireClient()
+      .rpc<String?>('my_storefront_decline_reason')
+      .timeout(_loadTimeout);
+
+  Future<void> updateRequestedStallName(String name) async {
+    final client = _requireClient();
+    await client
+        .rpc<void>('submit_storefront_request_name', params: {'p_name': name})
+        .timeout(_loadTimeout);
+    await client.auth.refreshSession();
   }
 
   Future<Map<String, dynamic>> loadFavoriteDashboard() async {
@@ -281,16 +297,6 @@ class AppData extends ChangeNotifier {
         .eq('id', id)
         .select('id')
         .single();
-  }
-
-  Future<void> approveFoodStallAccount({
-    required String userId,
-    required String stallId,
-  }) async {
-    await _requireClient().rpc(
-      'approve_food_stall_account',
-      params: {'p_user_id': userId, 'p_stall_id': stallId},
-    );
   }
 
   Future<void> toggleFavorite(String foodId) async {
@@ -477,6 +483,10 @@ class AppData extends ChangeNotifier {
     required String description,
     required String contactPhone,
     required String contactEmail,
+    required bool ordersPaused,
+    required String? opensAt,
+    required String? closesAt,
+    required int pickupMinutes,
   }) async {
     final client = _requireClient();
     final stall = getStall(stallId);
@@ -492,6 +502,10 @@ class AppData extends ChangeNotifier {
           'description': description.trim(),
           'contact_phone': contactPhone.trim(),
           'contact_email': contactEmail.trim(),
+          'orders_paused': ordersPaused,
+          'opens_at': opensAt,
+          'closes_at': closesAt,
+          'pickup_minutes': pickupMinutes,
         })
         .eq('id', stallId)
         .select()
@@ -507,7 +521,11 @@ class AppData extends ChangeNotifier {
       ..name = updatedStall.name
       ..description = updatedStall.description
       ..contactPhone = updatedStall.contactPhone
-      ..contactEmail = updatedStall.contactEmail;
+      ..contactEmail = updatedStall.contactEmail
+      ..ordersPaused = updatedStall.ordersPaused
+      ..opensAt = updatedStall.opensAt
+      ..closesAt = updatedStall.closesAt
+      ..pickupMinutes = updatedStall.pickupMinutes;
 
     notifyListeners();
   }
@@ -683,6 +701,71 @@ class AppData extends ChangeNotifier {
         .timeout(_loadTimeout);
   }
 
+  Future<Map<String, dynamic>> loadDailySales(String stallId) async =>
+      await _requireClient()
+          .rpc<Map<String, dynamic>>(
+            'get_daily_stall_sales',
+            params: {'p_stall_id': stallId},
+          )
+          .timeout(_loadTimeout);
+
+  Future<({int added, bool pricesChanged})> addOrderItemsToCart(
+    PickupOrder order,
+  ) async {
+    final ids = order.items
+        .map((item) => item['food_id'])
+        .whereType<String>()
+        .toSet();
+    if (ids.isEmpty) return (added: 0, pricesChanged: false);
+    final generation = _loadGeneration;
+    final rows = await _requireClient()
+        .from('food_items')
+        .select('*, food_stalls(*)')
+        .inFilter('id', ids.toList())
+        .eq('is_available', true)
+        .timeout(_loadTimeout);
+    if (generation != _loadGeneration) return (added: 0, pricesChanged: false);
+
+    final available = <String, FoodItem>{
+      for (final row in rows)
+        if (FoodStall.fromMap(
+          row['food_stalls'] as Map<String, dynamic>,
+          menu: [],
+        ).acceptsOrders)
+          row['id'] as String: FoodItem.fromMap(row),
+    };
+    var added = 0;
+    var pricesChanged = false;
+    for (final item in order.items) {
+      final food = available[item['food_id']];
+      if (food == null) continue;
+      final type = item['type'] == 'meal'
+          ? PurchaseType.meal
+          : PurchaseType.solo;
+      final quantity = item['quantity'] as int;
+      final inCart = cart.items
+          .where((line) => line.food.id == food.id && line.purchaseType == type)
+          .fold<int>(0, (sum, line) => sum + line.quantity);
+      final addQuantity = quantity.clamp(0, (99 - inCart).clamp(0, 99));
+      if (addQuantity == 0) continue;
+      final newPrice = type == PurchaseType.meal
+          ? food.mealPrice
+          : food.soloPrice;
+      final oldSubtotal = item['subtotal'] as num;
+      pricesChanged |=
+          (newPrice * quantity * 100).round() != (oldSubtotal * 100).round();
+      cart.addItem(food, type, addQuantity);
+      added += addQuantity;
+    }
+    return (added: added, pricesChanged: pricesChanged);
+  }
+
+  Future<List<PickupOrder>> loadReadyOrders() async {
+    if (_client == null) return [];
+    final orders = await loadPickupOrders();
+    return orders.where((order) => order.status == 'ready').toList();
+  }
+
   Future<List<PickupOrder>> loadPickupOrders({String? stallId}) async {
     final rows = await _requireClient()
         .rpc<List<dynamic>>(
@@ -793,10 +876,12 @@ class PendingStallAccount {
     required this.email,
     this.createdAt,
     this.needsReview = false,
+    this.requestedName,
   });
 
   final DateTime? createdAt;
   final bool needsReview;
+  final String? requestedName;
   final String userId;
   final String email;
 }

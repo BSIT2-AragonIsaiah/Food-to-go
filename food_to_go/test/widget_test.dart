@@ -5,25 +5,26 @@ import 'package:food_to_go/auth_screen.dart';
 import 'package:food_to_go/main.dart';
 import 'package:food_to_go/home_screen.dart';
 import 'package:food_to_go/models/food_stall.dart';
+import 'package:food_to_go/models/food_item.dart';
 import 'package:food_to_go/services/app_data.dart';
 
 class _AdminTestData extends AppData {
   _AdminTestData() : super.withStalls([]);
 
   bool approved = false;
+  String? declineReason;
 
   @override
-  Future<List<PendingStallAccount>> loadPendingStallAccounts() async => approved
+  Future<List<PendingStallAccount>> loadPendingStallAccounts() async =>
+      approved || declineReason != null
       ? []
       : [
           const PendingStallAccount(
             userId: 'stall-user',
             email: 'owner@example.com',
+            requestedName: 'Campus Cafe',
           ),
         ];
-
-  @override
-  Future<List<FoodStall>> loadAvailableStorefronts() async => [];
 
   @override
   Future<Map<String, dynamic>> loadFavoriteDashboard() async => {
@@ -32,9 +33,15 @@ class _AdminTestData extends AppData {
   };
 
   @override
-  Future<void> approveWithNewStorefront(String userId, String name) async {
+  Future<void> declineStorefrontRequest(String userId, String reason) async {
     expect(userId, 'stall-user');
-    expect(name, 'Campus Cafe');
+    declineReason = reason;
+  }
+
+  @override
+  Future<void> approveRequestedStorefront(PendingStallAccount account) async {
+    expect(account.userId, 'stall-user');
+    expect(account.requestedName, 'Campus Cafe');
     approved = true;
   }
 }
@@ -45,6 +52,39 @@ void main() {
     expect(isUsjrEmail('STUDENT@USJR.EDU.PH'), isTrue);
     expect(isUsjrEmail('student@gmail.com'), isFalse);
     expect(isUsjrEmail('student@usjr.edu.ph.example.com'), isFalse);
+  });
+
+  testWidgets('Done submits login and stall signup from the last field', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const FoodToGoApp(supabaseConfigured: false));
+
+    Future<void> enter(String label, String value) =>
+        tester.enterText(find.widgetWithText(TextFormField, label), value);
+
+    await enter('Email address', 'owner@gmail.com');
+    await enter('Password', 'valid-password');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final attempted = find.text(
+      'Authentication is not configured for this application.',
+    );
+    expect(attempted, findsOneWidget);
+
+    final create = find.text('New here? Create an account');
+    await tester.ensureVisible(create);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Food stall'));
+    await tester.pumpAndSettle();
+    await enter('Stall name', 'Campus Cafe');
+    await enter('Gmail address', 'owner@gmail.com');
+    await enter('Password', 'valid-password');
+    await enter('Confirm password', 'valid-password');
+    expect(attempted, findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(attempted, findsOneWidget);
   });
 
   testWidgets('shows login and account creation options', (tester) async {
@@ -73,9 +113,11 @@ void main() {
 
     await tester.tap(find.text('Food stall'));
     await tester.pumpAndSettle();
+    expect(find.text('Stall name'), findsOneWidget);
+    expect(find.text('Gmail address'), findsOneWidget);
 
     expect(
-      find.text('For food stall accounts (any valid email)'),
+      find.text('For food stall accounts (Gmail required)'),
       findsOneWidget,
     );
   });
@@ -102,7 +144,12 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('See all stalls'), findsOneWidget);
+    expect(find.text('My Orders'), findsOneWidget);
+    expect(find.text('Reports & Concerns'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
@@ -133,12 +180,20 @@ void main() {
 
     expect(find.text('Food to Go'), findsOneWidget);
     expect(find.text('Signed in as student@usjr.edu.ph'), findsOneWidget);
-    expect(find.text('Find your next meal'), findsOneWidget);
-    expect(find.text('Available stalls'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.text('Best Sellers'), findsOneWidget);
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsNothing);
+    for (final action in ['Notifications', 'Cart', 'Favorites']) {
+      expect(find.byTooltip(action), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('See all stalls'), findsOneWidget);
+    expect(find.text('My Orders'), findsOneWidget);
+    expect(find.text('Reports & Concerns'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
@@ -212,6 +267,104 @@ void main() {
     appData.dispose();
   });
 
+  testWidgets('students can search and hide unavailable food', (tester) async {
+    final appData = AppData.withStalls([
+      FoodStall(
+        id: 'cafe',
+        name: 'Campus Cafe',
+        description: '',
+        imageUrl: '',
+        menu: [
+          FoodItem(
+            id: 'rice',
+            name: 'Rice Meal',
+            description: '',
+            imageUrl: '',
+            soloPrice: 50,
+            mealPrice: 65,
+            category: 'Meals',
+          ),
+          FoodItem(
+            id: 'cake',
+            name: 'Rice Cake',
+            description: '',
+            imageUrl: '',
+            soloPrice: 20,
+            mealPrice: 30,
+            category: 'Snacks',
+            isAvailable: false,
+          ),
+        ],
+      ),
+    ]);
+    addTearDown(appData.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          email: 'student@usjr.edu.ph',
+          accountType: AccountType.regular,
+          storefrontId: null,
+          appData: appData,
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See all stalls'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search food or stalls'),
+      'rice',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Rice Meal'), findsOneWidget);
+    expect(find.text('Rice Cake'), findsOneWidget);
+    await tester.tap(find.text('Available now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rice Meal'), findsOneWidget);
+    expect(find.text('Rice Cake'), findsNothing);
+  });
+
+  testWidgets('admin can decline a stall request with a reason', (
+    tester,
+  ) async {
+    final appData = _AdminTestData();
+    addTearDown(appData.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          email: 'admin@example.com',
+          accountType: AccountType.admin,
+          storefrontId: null,
+          appData: appData,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Approval Requests'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Decline'));
+    await tester.pumpAndSettle();
+    final confirm = find.widgetWithText(FilledButton, 'Decline request');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(
+      find.byType(TextField),
+      'Please use the name on your stall sign.',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(appData.declineReason, 'Please use the name on your stall sign.');
+    expect(find.text('No requests need your attention.'), findsOneWidget);
+  });
+
   testWidgets('admin account opens approval dashboard', (tester) async {
     final appData = _AdminTestData();
 
@@ -238,11 +391,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Food Stall Account Approvals'), findsOneWidget);
-    await tester.tap(find.text('Create storefront'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Campus Cafe');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm approval'));
+    expect(find.text('Campus Cafe'), findsOneWidget);
+    await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(appData.approved, isTrue);
     expect(find.text('No requests need your attention.'), findsOneWidget);

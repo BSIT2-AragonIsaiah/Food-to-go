@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../models/food_stall.dart';
 import '../services/app_data.dart';
 
 enum _AdminPage {
@@ -49,12 +48,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         if (mounted) setState(() => _requests = requests);
         return appData.loadFavoriteDashboard();
       case _AdminPage.approvals:
-        final (requests, stalls) = await (
-          appData.loadPendingStallAccounts(),
-          appData.loadAvailableStorefronts(),
-        ).wait;
+        final requests = await appData.loadPendingStallAccounts();
         if (mounted) setState(() => _requests = requests);
-        return (requests, stalls);
+        return requests;
       case _AdminPage.reports:
         return appData.loadFeedback('Report');
       case _AdminPage.concerns:
@@ -90,33 +86,47 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  Future<void> _approve(
-    PendingStallAccount account,
-    List<FoodStall> stalls,
-  ) async {
-    final stallId = await showDialog<String>(
-      context: context,
-      builder: (_) => _ApprovalDialog(account: account, stalls: stalls),
-    );
-    if (!mounted || stallId == null) return;
-    await _save(
-      () => widget.appData.approveFoodStallAccount(
-        userId: account.userId,
-        stallId: stallId,
-      ),
-      '${account.email} was approved.',
-    );
-  }
+  Future<void> _approve(PendingStallAccount account) => _save(
+    () => widget.appData.approveRequestedStorefront(account),
+    '${account.requestedName} was approved.',
+  );
 
-  Future<void> _createAndApprove(PendingStallAccount account) async {
-    final name = await showDialog<String>(
+  Future<void> _decline(PendingStallAccount account) async {
+    var reason = '';
+    final submitted = await showDialog<String>(
       context: context,
-      builder: (_) => _ApprovalDialog(account: account),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
+          title: const Text('Decline request'),
+          content: TextField(
+            autofocus: true,
+            maxLength: 500,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Reason shown to applicant',
+            ),
+            onChanged: (value) => setDialogState(() => reason = value.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: reason.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, reason),
+              child: const Text('Decline request'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (!mounted || name == null) return;
+    if (!mounted || submitted == null) return;
     await _save(
-      () => widget.appData.approveWithNewStorefront(account.userId, name),
-      '$name was created and assigned to ${account.email}.',
+      () => widget.appData.declineStorefrontRequest(account.userId, submitted),
+      'Request declined.',
     );
   }
 
@@ -177,11 +187,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 final data = snapshot.data;
                 final children = switch (data) {
                   Map<String, dynamic>() => _dashboard(data),
-                  (
-                    List<PendingStallAccount> requests,
-                    List<FoodStall> stalls,
-                  ) =>
-                    _approvalCards(requests, stalls),
+                  List<PendingStallAccount>() => _approvalCards(data),
                   List<Map<String, dynamic>>() => _feedbackCards(data),
                   _ => [
                     Text('Unable to load ${_page.label.toLowerCase()}.'),
@@ -207,18 +213,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Widget> _dashboard(Map<String, dynamic> data) {
     final foods = data['foods'] as List;
     final categories = data['categories'] as List;
+    final bestSellers =
+        [
+          for (final stall in widget.appData.stalls)
+            for (final food in stall.menu)
+              if (food.orderCount > 0) (food: food, stall: stall),
+        ]..sort((a, b) {
+          final byOrders = b.food.orderCount.compareTo(a.food.orderCount);
+          return byOrders != 0 ? byOrders : a.food.name.compareTo(b.food.name);
+        });
     return [
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.fact_check_outlined),
-          title: const Text('Approval Requests'),
-          subtitle: Text('${_requests.length} awaiting action'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showPage(_AdminPage.approvals),
+      _heading('Best Sellers'),
+      if (bestSellers.isEmpty) const Text('No best sellers yet.'),
+      for (final item in bestSellers.take(3))
+        Card(
+          child: ListTile(
+            title: Text(item.food.name),
+            subtitle: Text(item.stall.name),
+            trailing: Text('${item.food.orderCount} ordered'),
+          ),
         ),
-      ),
       const SizedBox(height: 20),
-      _heading('Top Three Favorites'),
+      _heading('Favorites'),
       if (foods.isEmpty) const Text('No favorite foods yet.'),
       for (final food in foods)
         Card(
@@ -230,7 +246,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
       const SizedBox(height: 20),
-      _heading('Favorite Category per Stall'),
+      Text(
+        'Favorite category per stall',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       if (categories.isEmpty) const Text('No category results yet.'),
       for (final category in categories)
         Card(
@@ -244,16 +263,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ];
   }
 
-  List<Widget> _approvalCards(
-    List<PendingStallAccount> requests,
-    List<FoodStall> stalls,
-  ) => [
+  List<Widget> _approvalCards(List<PendingStallAccount> requests) => [
     _heading('Food Stall Account Approvals'),
     if (requests.isEmpty) const Text('No requests need your attention.'),
-    if (requests.isNotEmpty && stalls.isEmpty)
-      const Text(
-        'All current storefronts are assigned. You can create one with a request.',
-      ),
     for (final account in requests)
       Card(
         child: Padding(
@@ -262,9 +274,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                account.email,
+                account.requestedName ?? 'Waiting for a stall name',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              Text(account.email),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 12,
@@ -282,23 +295,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 8),
+              if (account.requestedName == null)
+                const Text(
+                  'The applicant can save their stall name on the Account Pending screen.',
+                ),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
                 children: [
-                  if (stalls.isNotEmpty)
-                    OutlinedButton(
-                      onPressed: _saving
-                          ? null
-                          : () => _approve(account, stalls),
-                      child: const Text('Assign storefront'),
+                  if (account.requestedName != null)
+                    FilledButton(
+                      onPressed: _saving ? null : () => _approve(account),
+                      child: const Text('Approve'),
                     ),
-                  FilledButton.icon(
-                    onPressed: _saving
-                        ? null
-                        : () => _createAndApprove(account),
-                    icon: const Icon(Icons.add_business_outlined),
-                    label: const Text('Create storefront'),
+                  OutlinedButton(
+                    onPressed: _saving ? null : () => _decline(account),
+                    child: const Text('Decline'),
                   ),
                 ],
               ),
@@ -366,72 +377,4 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(text, style: Theme.of(context).textTheme.titleLarge),
   );
-}
-
-class _ApprovalDialog extends StatefulWidget {
-  const _ApprovalDialog({required this.account, this.stalls});
-
-  final PendingStallAccount account;
-  final List<FoodStall>? stalls;
-
-  @override
-  State<_ApprovalDialog> createState() => _ApprovalDialogState();
-}
-
-class _ApprovalDialogState extends State<_ApprovalDialog> {
-  String? _value;
-
-  @override
-  Widget build(BuildContext context) {
-    final stalls = widget.stalls;
-    return AlertDialog(
-      scrollable: true,
-      title: Text(stalls == null ? 'Create storefront' : 'Assign storefront'),
-      content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Approve ${widget.account.email} for this storefront.'),
-            const SizedBox(height: 12),
-            if (stalls == null)
-              TextField(
-                autofocus: true,
-                maxLength: 80,
-                decoration: const InputDecoration(labelText: 'Storefront name'),
-                onChanged: (value) => setState(() => _value = value.trim()),
-              )
-            else
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Unassigned storefront',
-                ),
-                items: [
-                  for (final stall in stalls)
-                    DropdownMenuItem(
-                      value: stall.id,
-                      child: Text(stall.name, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) => setState(() => _value = value),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _value?.isNotEmpty == true
-              ? () => Navigator.pop(context, _value)
-              : null,
-          child: const Text('Confirm approval'),
-        ),
-      ],
-    );
-  }
 }

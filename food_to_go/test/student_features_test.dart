@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_to_go/models/food_item.dart';
 import 'package:food_to_go/models/food_stall.dart';
+import 'package:food_to_go/models/pickup_order.dart';
 import 'package:food_to_go/screens/notifications_screen.dart';
 import 'package:food_to_go/screens/reports_concerns_screen.dart';
 import 'package:food_to_go/services/app_data.dart';
@@ -10,7 +11,25 @@ class _StudentData extends AppData {
   _StudentData() : super.withStalls([]);
 
   bool productSeen = false;
+  bool orderReady = false;
   String? submittedSubject;
+
+  @override
+  Future<List<PickupOrder>> loadReadyOrders() async => [
+    if (orderReady)
+      PickupOrder.fromMap({
+        'order_id': '12345678-1234-1234-1234-123456789012',
+        'stall_name': 'Campus Cafe',
+        'created_at': '2026-11-23T09:00:00Z',
+        'payment_method': 'Cash on Pickup',
+        'status': 'ready',
+        'items': <Map<String, dynamic>>[],
+      }),
+  ];
+
+  @override
+  Future<List<PickupOrder>> loadPickupOrders({String? stallId}) =>
+      loadReadyOrders();
 
   @override
   Future<List<Map<String, dynamic>>> loadRecentProducts({int days = 7}) async =>
@@ -81,6 +100,20 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+  });
+
+  testWidgets('a pickup-ready alert opens My Orders', (tester) async {
+    final data = _StudentData()..orderReady = true;
+    addTearDown(data.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: NotificationsScreen(appData: data)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Campus Cafe · #12345678'), findsOneWidget);
+    await tester.tap(find.text('Ready for pickup'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Orders'), findsOneWidget);
+    expect(find.text('Ready for pickup'), findsOneWidget);
   });
 
   testWidgets('student report is sent with the entered details', (

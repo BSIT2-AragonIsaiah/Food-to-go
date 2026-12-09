@@ -87,6 +87,16 @@ class StallMenuScreen extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               Text(stall.description),
+              const SizedBox(height: 8),
+              Text(
+                stall.acceptsOrders
+                    ? 'Open · Pickup in about ${stall.pickupMinutes} minutes'
+                    : 'Closed for orders',
+              ),
+              if (stall.opensAt != null && stall.closesAt != null)
+                Text(
+                  'Daily hours ${stall.opensAt} – ${stall.closesAt} (PH time)',
+                ),
               const SizedBox(height: 16),
               Row(
                 children: [

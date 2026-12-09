@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_to_go/models/pickup_order.dart';
+import 'package:food_to_go/models/cart_item.dart';
+import 'package:food_to_go/models/food_item.dart';
 import 'package:food_to_go/screens/orders_screen.dart';
 import 'package:food_to_go/services/app_data.dart';
 
@@ -20,6 +22,26 @@ class TestOrderData extends AppData {
       ],
     }),
   ];
+
+  @override
+  Future<({int added, bool pricesChanged})> addOrderItemsToCart(
+    PickupOrder order,
+  ) async {
+    expect(order.status, 'completed');
+    cart.addItem(
+      FoodItem(
+        id: 'coffee',
+        name: 'Coffee',
+        description: '',
+        imageUrl: '',
+        soloPrice: 60,
+        mealPrice: 80,
+      ),
+      PurchaseType.solo,
+      1,
+    );
+    return (added: 1, pricesChanged: true);
+  }
 
   @override
   Future<void> advancePickupOrder(String stallId, PickupOrder order) async {
@@ -64,5 +86,22 @@ void main() {
 
     expect(find.text('Ready for pickup'), findsOneWidget);
     expect(find.text('Confirm pickup'), findsNothing);
+  });
+
+  testWidgets('reorder shows the current price and explains the change', (
+    tester,
+  ) async {
+    final appData = TestOrderData()..status = 'completed';
+    addTearDown(appData.dispose);
+    await tester.pumpWidget(MaterialApp(home: OrdersScreen(appData: appData)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Order again'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Cart'), findsOneWidget);
+    expect(
+      find.text('Some prices changed since your last order.'),
+      findsOneWidget,
+    );
+    expect(find.text('₱60.00 each'), findsOneWidget);
   });
 }
