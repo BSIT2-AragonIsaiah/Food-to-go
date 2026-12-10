@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/app_data.dart';
 
@@ -151,7 +152,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            const DrawerHeader(child: Text('Food to Go Admin')),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
+              tileColor: Theme.of(context).colorScheme.primaryContainer,
+              leading: const CircleAvatar(
+                child: Icon(Icons.admin_panel_settings_outlined),
+              ),
+              title: const Text('Food to Go'),
+              subtitle: const Text('Administrator'),
+            ),
             for (final page in _AdminPage.values)
               ListTile(
                 selected: page == _page,
@@ -191,7 +203,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   List<Map<String, dynamic>>() => _feedbackCards(data),
                   _ => [
                     Text('Unable to load ${_page.label.toLowerCase()}.'),
-                    if (snapshot.hasError) Text('${snapshot.error}'),
+                    if (snapshot.error case final PostgrestException error)
+                      if (error.code == 'PGRST202')
+                        const Text(
+                          'The database needs the latest Food to Go upgrade.',
+                        ),
                     TextButton(
                       onPressed: () => _showPage(_page),
                       child: const Text('Try again'),
@@ -223,6 +239,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           return byOrders != 0 ? byOrders : a.food.name.compareTo(b.food.name);
         });
     return [
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.fact_check_outlined),
+          title: const Text('Review stall applications'),
+          subtitle: Text('${_requests.length} awaiting review'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showPage(_AdminPage.approvals),
+        ),
+      ),
+      const SizedBox(height: 16),
       _heading('Best Sellers'),
       if (bestSellers.isEmpty) const Text('No best sellers yet.'),
       for (final item in bestSellers.take(3))

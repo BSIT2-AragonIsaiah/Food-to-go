@@ -372,4 +372,6 @@ $$;
 revoke all on function public.get_daily_stall_sales(text) from public, anon;
 grant execute on function public.get_daily_stall_sales(text) to authenticated;
 
+notify pgrst, 'reload schema';
+
 commit;

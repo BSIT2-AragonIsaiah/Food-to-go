@@ -246,16 +246,38 @@ class AppData extends ChangeNotifier {
         .timeout(_loadTimeout);
   }
 
-  Future<String?> loadStorefrontDeclineReason() async => await _requireClient()
-      .rpc<String?>('my_storefront_decline_reason')
-      .timeout(_loadTimeout);
+  Future<String?> loadStorefrontDeclineReason() async {
+    try {
+      return await _requireClient()
+          .rpc<String?>('my_storefront_decline_reason')
+          .timeout(_loadTimeout);
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      return null;
+    }
+  }
 
   Future<void> updateRequestedStallName(String name) async {
     final client = _requireClient();
-    await client
-        .rpc<void>('submit_storefront_request_name', params: {'p_name': name})
-        .timeout(_loadTimeout);
-    await client.auth.refreshSession();
+    try {
+      await client
+          .rpc<void>('submit_storefront_request_name', params: {'p_name': name})
+          .timeout(_loadTimeout);
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      if (await loadStorefrontDeclineReason() != null) {
+        throw StateError(
+          'Ask the administrator to update the database before resubmitting.',
+        );
+      }
+
+      // Older databases read the requested name directly from Auth metadata.
+      await client.auth
+          .updateUser(UserAttributes(data: {'requested_stall_name': name}))
+          .timeout(_loadTimeout);
+      return;
+    }
+    await client.auth.refreshSession().timeout(_loadTimeout);
   }
 
   Future<Map<String, dynamic>> loadFavoriteDashboard() async {

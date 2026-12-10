@@ -178,8 +178,7 @@ class _CustomerHome extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onOpenCart;
 
-  // Open a food stall
-  void _openStall(BuildContext context, FoodStall stall) {
+  void _openAllStalls(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -188,6 +187,7 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
+  // Open Favorites
   void _openFavorites(BuildContext context) {
     Navigator.push(
       context,
@@ -210,6 +210,7 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
+  // Open Reports and Concerns
   void _openReportsConcerns(BuildContext context) {
     Navigator.push(
       context,
@@ -219,6 +220,7 @@ class _CustomerHome extends StatelessWidget {
     );
   }
 
+  // Open My Orders
   void _openOrders(BuildContext context) {
     Navigator.push(
       context,
@@ -248,11 +250,7 @@ class _CustomerHome extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Food to Go'),
         actions: [
-          IconButton(
-            tooltip: 'Favorites',
-            onPressed: () => _openFavorites(context),
-            icon: const Icon(Icons.favorite_border),
-          ),
+          NotificationButton(appData: appData),
           IconButton(
             tooltip: 'Cart',
             onPressed: onOpenCart,
@@ -269,129 +267,247 @@ class _CustomerHome extends StatelessWidget {
           ),
         ],
       ),
-
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                tileColor: Theme.of(context).colorScheme.primaryContainer,
+                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                title: const Text('Food to Go'),
+                subtitle: Text(email),
+              ),
+              const Divider(),
+              _drawerLink(
+                context,
+                Icons.storefront_outlined,
+                'See all stalls',
+                _openAllStalls,
+              ),
+              _drawerLink(
+                context,
+                Icons.receipt_long_outlined,
+                'My Orders',
+                _openOrders,
+              ),
+              _drawerLink(
+                context,
+                Icons.support_agent,
+                'Reports & Concerns',
+                _openReportsConcerns,
+              ),
+              _drawerLink(
+                context,
+                Icons.settings_outlined,
+                'Settings',
+                _openSettings,
+              ),
+            ],
+          ),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          Text(
-            'Your campus food, made easy.',
-            style: Theme.of(context)
-                .textTheme
-                .headlineMedium
-                ?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-
-          const SizedBox(height: 6),
-
-          Text(
-            'Signed in as $email',
-            style: TextStyle(
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurfaceVariant,
-            ),
-          ),
-
-          const SizedBox(height: 22),
-
-          // HOME BANNER
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.fastfood,
-                  color: Colors.white,
-                  size: 30,
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'Find your next meal',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                SizedBox(height: 5),
-                Text(
-                  'Browse food stalls and order your favorites.',
-                  style: TextStyle(
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
+          Text('Signed in as $email'),
           const SizedBox(height: 16),
-
-          // MY ORDERS
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => _openOrders(context),
-              icon: const Icon(
-                Icons.receipt_long_outlined,
-              ),
-              label: const Text('My Orders'),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // REPORTS AND CONCERNS
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () =>
-                  _openReportsConcerns(context),
-              icon: const Icon(Icons.support_agent),
-              label: const Text('Reports & Concerns'),
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // AVAILABLE FOOD STALLS
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Available stalls',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              Text('${appData.stalls.length} stalls'),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          ...appData.stalls.map(
-            (stall) => _StallCard(
-              stall: stall,
-              appData: appData,
-              onTap: () => _openStall(context, stall),
-            ),
-          ),
+          _sectionTitle(context, 'Best Sellers'),
+          if (bestSellers.isEmpty) const Text('No best sellers yet.'),
+          for (final item in bestSellers.take(3))
+            _foodLink(context, item.food, item.stall),
+          const SizedBox(height: 20),
+          _sectionTitle(context, 'Favorites'),
+          if (favorites.isEmpty) const Text('No favorites yet.'),
+          for (final item in favorites.take(3))
+            _foodLink(context, item.food, item.stall),
         ],
       ),
     );
   }
+
+  Widget _sectionTitle(BuildContext context, String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+  );
+
+  Widget _drawerLink(
+    BuildContext context,
+    IconData icon,
+    String title,
+    void Function(BuildContext) open,
+  ) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    onTap: () {
+      Navigator.pop(context);
+      open(context);
+    },
+  );
+
+  Widget _foodLink(BuildContext context, FoodItem food, FoodStall stall) =>
+      Card(
+        child: ListTile(
+          title: Text(food.name),
+          subtitle: Text(stall.name),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ProductDetailScreen(
+                food: food,
+                stall: stall,
+                appData: appData,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _AllStallsScreen extends StatefulWidget {
+  const _AllStallsScreen({required this.appData});
+
+  final AppData appData;
+
+  @override
+  State<_AllStallsScreen> createState() => _AllStallsScreenState();
+}
+
+class _AllStallsScreenState extends State<_AllStallsScreen> {
+  String _query = '';
+  String? _stallId;
+  String? _category;
+  bool _availableOnly = false;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('See all stalls')),
+    body: AnimatedBuilder(
+      animation: widget.appData,
+      builder: (context, _) {
+        final stalls = widget.appData.stalls;
+        final categories = {
+          for (final stall in stalls)
+            for (final food in stall.menu) food.category,
+        }.toList()..sort();
+        final stallId = stalls.any((stall) => stall.id == _stallId)
+            ? _stallId
+            : null;
+        final category = categories.contains(_category) ? _category : null;
+        final filtering =
+            _query.isNotEmpty ||
+            stallId != null ||
+            category != null ||
+            _availableOnly;
+        final results = [
+          for (final stall in stalls)
+            if (stallId == null || stall.id == stallId)
+              for (final food in stall.menu)
+                if ((category == null || category == food.category) &&
+                    (!_availableOnly ||
+                        (food.isAvailable && stall.acceptsOrders)) &&
+                    (food.name.toLowerCase().contains(_query) ||
+                        stall.name.toLowerCase().contains(_query) ||
+                        food.category.toLowerCase().contains(_query)))
+                  (food: food, stall: stall),
+        ];
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Search food or stalls',
+                prefixIcon: Icon(Icons.search),
+              ),
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey(stallId),
+              initialValue: stallId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Stall'),
+              hint: const Text('All stalls'),
+              items: [
+                const DropdownMenuItem(child: Text('All stalls')),
+                for (final stall in stalls)
+                  DropdownMenuItem(value: stall.id, child: Text(stall.name)),
+              ],
+              onChanged: (value) => setState(() => _stallId = value),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey((category, 'category')),
+              initialValue: category,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Category'),
+              hint: const Text('All categories'),
+              items: [
+                const DropdownMenuItem(child: Text('All categories')),
+                for (final name in categories)
+                  DropdownMenuItem(value: name, child: Text(name)),
+              ],
+              onChanged: (value) => setState(() => _category = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Available now'),
+              value: _availableOnly,
+              onChanged: (value) => setState(() => _availableOnly = value),
+            ),
+            if (filtering) ...[
+              if (results.isEmpty) const Text('No food matches these filters.'),
+              for (final item in results)
+                Card(
+                  child: ListTile(
+                    title: Text(item.food.name),
+                    subtitle: Text(
+                      '${item.stall.name} · ${item.food.category}',
+                    ),
+                    trailing:
+                        (item.food.isAvailable && item.stall.acceptsOrders)
+                        ? const Icon(Icons.chevron_right)
+                        : const Text('Unavailable'),
+                    onTap: () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ProductDetailScreen(
+                          food: item.food,
+                          stall: item.stall,
+                          appData: widget.appData,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ] else ...[
+              if (stalls.isEmpty) const Text('No stalls available.'),
+              for (final stall in stalls)
+                _StallCard(
+                  stall: stall,
+                  appData: widget.appData,
+                  onTap: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StallMenuScreen(
+                        stallId: stall.id,
+                        appData: widget.appData,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        );
+      },
+    ),
+  );
 }
 
 // ============================================================
@@ -728,7 +844,11 @@ class _PendingApprovalScreenState extends State<_PendingApprovalScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _refreshMessage = 'Unable to save stall name: $error');
+        setState(() {
+          _refreshMessage = error is StateError
+              ? error.message
+              : 'Could not save your stall name. Try again.';
+        });
       }
     } finally {
       if (mounted) setState(() => _savingName = false);
@@ -755,7 +875,7 @@ class _PendingApprovalScreenState extends State<_PendingApprovalScreen> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _refreshMessage = 'Unable to check approval: $error';
+          _refreshMessage = 'Could not check approval. Try again.';
         });
       }
     } finally {
@@ -769,95 +889,101 @@ class _PendingApprovalScreenState extends State<_PendingApprovalScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final busy = _savingName || _refreshing;
+    final declined = _declineReason != null;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Food to Go'),
+        title: const Text('Stall application'),
         actions: [
           IconButton(
+            tooltip: 'Log out',
             onPressed: widget.onSignOut,
             icon: const Icon(Icons.logout),
           ),
         ],
       ),
-
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.hourglass_top_rounded, size: 65),
-
-              const SizedBox(height: 18),
-
-              Text(
-                _declineReason == null ? 'Account Pending' : 'Request declined',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Card(
+              color: colors.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: CircleAvatar(
+                        backgroundColor: declined
+                            ? colors.errorContainer
+                            : colors.primaryContainer,
+                        foregroundColor: declined
+                            ? colors.onErrorContainer
+                            : colors.onPrimaryContainer,
+                        child: Icon(
+                          declined
+                              ? Icons.info_outline
+                              : Icons.hourglass_top_rounded,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      declined ? 'Request declined' : 'Account Pending',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(_declineReason ?? widget.message),
+                    const SizedBox(height: 8),
+                    Text(widget.email, style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 20),
+                    if (widget.onSaveStallName != null) ...[
+                      TextField(
+                        controller: _stallName,
+                        enabled: !busy,
+                        maxLength: 80,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Stall name',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      FilledButton(
+                        onPressed: busy || _stallName.text.trim().isEmpty
+                            ? null
+                            : _saveName,
+                        child: Text(
+                          _savingName
+                              ? 'Saving…'
+                              : declined
+                              ? 'Resubmit request'
+                              : 'Save stall name',
+                        ),
+                      ),
+                    ],
+                    if (widget.onRefreshApproval != null)
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : _refresh,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(
+                          _refreshing ? 'Checking approval…' : 'Check approval',
+                        ),
+                      ),
+                    if (_refreshMessage case final message?) ...[
+                      const SizedBox(height: 8),
+                      Semantics(liveRegion: true, child: Text(message)),
+                    ],
+                  ],
                 ),
               ),
-
-              const SizedBox(height: 10),
-
-              Text(
-                _declineReason ?? widget.message,
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 12),
-
-              Text(
-                widget.email,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              if (widget.onSaveStallName != null) ...[
-                SizedBox(
-                  width: 360,
-                  child: TextField(
-                    controller: _stallName,
-                    enabled: !_savingName,
-                    maxLength: 80,
-                    decoration: const InputDecoration(labelText: 'Stall name'),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                TextButton(
-                  onPressed:
-                      _savingName ||
-                          _refreshing ||
-                          _stallName.text.trim().isEmpty
-                      ? null
-                      : _saveName,
-                  child: Text(
-                    _declineReason == null
-                        ? 'Save stall name'
-                        : 'Resubmit request',
-                  ),
-                ),
-              ],
-              if (widget.onRefreshApproval != null)
-                FilledButton.icon(
-                  onPressed: _refreshing || _savingName ? null : _refresh,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(
-                    _refreshing ? 'Checking approval…' : 'Check approval',
-                  ),
-                ),
-
-              if (_refreshMessage != null)
-                Text(_refreshMessage!, textAlign: TextAlign.center),
-
-              OutlinedButton.icon(
-                onPressed: widget.onSignOut,
-                icon: const Icon(Icons.logout),
-                label: const Text('Log Out'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
